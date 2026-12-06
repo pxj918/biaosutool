@@ -1,0 +1,636 @@
+/**
+ * 标书工具箱 - 便捷功能模块（v2.2 扩充）
+ * 面板 ui/convenient.html 调用；全部 ES5 语法。
+ */
+var Convenient = {
+
+  getRange: function (scope) {
+    return (scope === 'sel') ? Utils.getSelection().Range : Utils.getDoc().Content;
+  },
+
+  /* ---------------- 金额转大写 ---------------- */
+  numToChineseUpper: function (n) {
+    var digit = ['零', '壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌', '玖'];
+    var unit = ['', '拾', '佰', '仟', '万', '拾', '佰', '仟', '亿'];
+    if (n === 0) return '零元整';
+    var neg = n < 0; n = Math.abs(n);
+    var fen = Math.round(n * 100);
+    var yuanInt = Math.floor(fen / 100);
+    var jiao = Math.floor((fen % 100) / 10);
+    var fen2 = fen % 10;
+    var s = '';
+    var digits = String(yuanInt).split('');
+    var len = digits.length;
+    for (var i = 0; i < len; i++) {
+      var d = parseInt(digits[i], 10);
+      var pos = len - 1 - i;
+      if (d === 0) { if (s && s.charAt(s.length - 1) !== '零') s += '零'; }
+      else s += digit[d] + unit[pos];
+    }
+    s = s.replace(/零+$/, '').replace(/零+/g, '零').replace(/零(万|亿)/g, '$1');
+    s = (s || '零') + '元';
+    if (jiao === 0 && fen2 === 0) s += '整';
+    else {
+      if (jiao > 0) s += digit[jiao] + '角';
+      else if (fen2 > 0) s += '零';
+      if (fen2 > 0) s += digit[fen2] + '分';
+    }
+    return (neg ? '负' : '') + s;
+  },
+
+  /** 读取选区中的小写金额并转大写 */
+  readMoney: function () {
+    try {
+      var s = Utils.getSelection();
+      var txt = String(s.Range.Text || '');
+      var m = txt.match(/[0-9]+(?:\.[0-9]{1,2})?/);
+      var num = m ? parseFloat(m[0]) : NaN;
+      if (isNaN(num)) return { ok: false, msg: '选区中未找到数字金额。' };
+      var upper = Convenient.numToChineseUpper(num);
+      return { ok: true, num: num, upper: upper };
+    } catch (e) { return { ok: false, msg: '读取选区失败：' + (e.message || e) }; }
+  },
+
+  money: function (opts) {
+    var m = String(opts.money || '').replace(/[,，¥￥\s]/g, '');
+    var num = parseFloat(m);
+    if (isNaN(num)) { Utils.alert('请输入有效金额。'); return false; }
+    var upper = Convenient.numToChineseUpper(num);
+    if (opts.insert) {
+      try { Utils.getSelection().Text = upper; return 1; }
+      catch (e) { Utils.alert('插入失败：' + upper); return 0; }
+    }
+    Utils.alert('大写金额：\n' + upper, '金额转大写');
+    return 0;
+  },
+
+  /* ---------------- 标题与大纲 ----------------
+   * 大文档防冻结：不再「先同步收集全部段落、再批量改」，
+   * 改为一批 100 段、批间让出 UI 的流式处理，WPS 全程可响应、可重绘。
+   */
+  _paraBatchAsync: function (ps, onItem, name) {
+    var total = 0, idx = 1, n = 0;
+    try { total = Number(ps.Count) || 0; } catch (e) { total = 0; }
+    if (!total) { UI.status(name + '：未找到可处理的段落。', 'ok'); return; }
+    UI.busy(true);
+    UI.status(name + ' 0/' + total + '…', 'busy');
+    UI.progress(0, total);
+    function step() {
+      var end = Math.min(total, idx + 99);
+      for (; idx <= end; idx++) {
+        try { if (onItem(ps.Item(idx), idx) !== false) { n++; } } catch (e2) {}
+      }
+      UI.progress(Math.min(idx - 1, total), total);
+      UI.status(name + ' ' + Math.min(idx - 1, total) + '/' + total + '…', 'busy');
+      if (idx <= total) { setTimeout(step, 10); }
+      else {
+        UI.busy(false);
+        setTimeout(function () {
+          UI.hideProgress();
+          UI.status(name + '完成，共处理 ' + n + ' 处。', 'ok');
+        }, 200);
+      }
+    }
+    setTimeout(step, 20);
+  },
+
+  headingOutline: function () {
+    var ps = Utils.getDoc().Content.Paragraphs;
+    Convenient._paraBatchAsync(ps, function (p) {
+      try {
+        var st = String(p.Style || '');
+        var m = st.match(/标题\s*(\d)/);
+        if (m) { p.OutlineLevel = parseInt(m[1], 10); return 1; }
+        var ol = parseInt(String(p.OutlineLevel).replace(/\D/g, ''), 10);
+        if (ol >= 1 && ol <= 9) { p.Style = '标题 ' + ol; return 1; }
+      } catch (e) {}
+      return false;
+    }, '标题大纲互转');
+    return 1;
+  },
+
+  headingLevel: function (opts) {
+    var delta = opts.dir === 'up' ? -1 : 1;
+    var ps = Convenient.getRange(opts.scope).Paragraphs;
+    Convenient._paraBatchAsync(ps, function (p) {
+      try {
+        var st = String(p.Style || '');
+        var m = st.match(/标题\s*(\d)/);
+        if (!m) { return false; }
+        var nl = parseInt(m[1], 10) + delta;
+        if (nl < 1 || nl > 9) { return false; }
+        p.Style = '标题 ' + nl;
+        return 1;
+      } catch (e) { return false; }
+    }, opts.dir === 'up' ? '标题升级' : '标题降级');
+    return 1;
+  },
+
+  toBody: function (opts) {
+    var ps = Convenient.getRange(opts.scope).Paragraphs;
+    Convenient._paraBatchAsync(ps, function (p) {
+      try {
+        var st = String(p.Style || '');
+        if (st.indexOf('标题') < 0 && st.indexOf('Heading') < 0) { return false; }
+        p.Style = '正文';
+        try { p.OutlineLevel = 10; } catch (e) {}
+        return 1;
+      } catch (e2) { return false; }
+    }, '设为正文');
+    return 1;
+  },
+
+  /* ---------------- 目录处理 ---------------- */
+  clearTocImages: function () {
+    var d = Utils.getDoc();
+    var n = 0;
+    try {
+      var flds = d.TablesOfContents;
+      for (var i = 1; i <= flds.Count; i++) {
+        var ins = flds.Item(i).Range.InlineShapes;
+        for (var j = ins.Count; j >= 1; j--) { try { ins.Item(j).Delete(); n++; } catch (e) {} }
+      }
+    } catch (e) {}
+    if (n === 0) Utils.alert('目录（TOC 域）中未发现图片。');
+    return n;
+  },
+
+  clearTocBlank: function () {
+    var n = 0;
+    try {
+      var flds = Utils.getDoc().TablesOfContents;
+      for (var i = 1; i <= flds.Count; i++) {
+        var ps = flds.Item(i).Range.Paragraphs;
+        for (var j = ps.Count; j >= 1; j--) {
+          try { if (Utils.isBlankParagraph(ps.Item(j))) { ps.Item(j).Range.Delete(); n++; } } catch (e) {}
+        }
+      }
+    } catch (e) {}
+    return n;
+  },
+
+  removeHeaderFooter: function () {
+    var d = Utils.getDoc();
+    var n = 0;
+    try {
+      var secs = d.Sections;
+      for (var i = 1; i <= secs.Count; i++) {
+        var sec = secs.Item(i);
+        try { var hs = sec.Headers; for (var k = 1; k <= hs.Count; k++) { hs.Item(k).Range.Text = ''; n++; } } catch (e) {}
+        try { var fs = sec.Footers; for (var k = 1; k <= fs.Count; k++) { fs.Item(k).Range.Text = ''; n++; } } catch (e) {}
+      }
+    } catch (e) {}
+    return n;
+  },
+
+  /* ---------------- 以色换色 ---------------- */
+  colorReplace: function (opts) {
+    var oldC = Utils.hexToWpsColor(opts.oldColor);
+    var newC = Utils.hexToWpsColor(opts.newColor);
+    var rng = (opts.mode === '3' || opts.mode === '4') ? Utils.getSelection().Range : Utils.getDoc().Content;
+    var isText = (opts.mode === '1' || opts.mode === '3');
+    var coll = null, total = 0;
+    try { coll = isText ? rng.Words : rng.Tables; total = Number(coll.Count) || 0; } catch (e) { total = 0; }
+    if (!coll || !total) { UI.status('未找到可处理的对象。', 'ok'); return 0; }
+    /* 全文 Words 动辄几十万，逐项 COM 会把 WPS 拖死 → 超上限先拦住并提示缩小范围 */
+    var LIMIT = isText ? 20000 : 2000;
+    if (total > LIMIT) {
+      Utils.alert('处理范围过大（共 ' + total + ' 个' + (isText ? '词' : '表格') +
+        '），全文逐项处理会非常慢。\n建议先选中需要处理的范围，并把「范围」切到「选中内容」后再执行。');
+      return 0;
+    }
+    var idx = 1, n = 0, name = isText ? '文字换色' : '底纹换色';
+    UI.busy(true);
+    UI.status(name + ' 0/' + total + '…', 'busy');
+    UI.progress(0, total);
+    function step() {
+      var end = Math.min(total, idx + 49);
+      for (; idx <= end; idx++) {
+        try {
+          var it = coll.Item(idx);
+          if (isText) {
+            if (it.Font.Color === oldC) { it.Font.Color = newC; n++; }
+          } else if (it.Range.Shading.BackgroundPatternColor === oldC) {
+            it.Range.Shading.BackgroundPatternColor = newC; n++;
+          }
+        } catch (e2) {}
+      }
+      UI.progress(Math.min(idx - 1, total), total);
+      UI.status(name + ' ' + Math.min(idx - 1, total) + '/' + total + '…', 'busy');
+      if (idx <= total) { setTimeout(step, 10); }
+      else {
+        UI.busy(false);
+        setTimeout(function () {
+          UI.hideProgress();
+          UI.status(name + '完成，共处理 ' + n + ' 处。', 'ok');
+        }, 200);
+      }
+    }
+    setTimeout(step, 20);
+    return total;
+  },
+
+  /** 取选区颜色（返回 #RRGGBB） */
+  pickColor: function () {
+    try {
+      var f = Utils.getSelection().Range.Font;
+      var c = f.Color;
+      if (c === undefined || c === null) return '';
+      // WPS 颜色为 BGR：低位R，中位G，高位B
+      var r = c & 0xFF, g = (c >> 8) & 0xFF, b = (c >> 16) & 0xFF;
+      function h(x) { var s = x.toString(16); return s.length < 2 ? '0' + s : s; }
+      return '#' + h(r) + h(g) + h(b);
+    } catch (e) { return ''; }
+  },
+
+  /* ---------------- 横向页 ---------------- */
+  insertLandscape: function (opts) {
+    var count = parseInt(opts.count, 10) || 1;
+    var sel = Utils.getSelection();
+    if (!sel) return false;
+    var n = 0;
+    for (var i = 0; i < count; i++) {
+      try {
+        sel.InsertBreak(2); // wdPageBreak
+        var sec = sel.Range.Sections.Item(1);
+        var ps = sec.PageSetup;
+        var tmp = ps.PageWidth;
+        ps.PageWidth = ps.PageHeight;
+        ps.PageHeight = tmp;
+        ps.Orientation = 1; // wdOrientLandscape
+        n++;
+      } catch (e) {}
+    }
+    return n;
+  },
+
+  /** 把选中内容转为横向（插入连续分节符并设置横向） */
+  selectionToLandscape: function () {
+    var sel = Utils.getSelection();
+    if (!sel || String(sel.Range.Text || '').replace(/[\r\a\s]/g,'') === '') {
+      Utils.alert('请先选中要转为横向的内容。'); return false;
+    }
+    try {
+      var rng = sel.Range;
+      // 前后插入连续分节符，使选中内容成为独立节
+      rng.InsertBreak(2); // wdSectionBreakContinuous=2 在某些版本可用
+      var sec = rng.Sections.Item(1);
+      var ps = sec.PageSetup;
+      var tmp = ps.PageWidth;
+      ps.PageWidth = ps.PageHeight;
+      ps.PageHeight = tmp;
+      ps.Orientation = 1;
+      return 1;
+    } catch (e) {
+      Utils.alert('转为横向失败：' + (e.message || e)); return 0;
+    }
+  },
+
+  /* ---------------- AI 格式转换 ---------------- */
+  /** 引导：从剪贴板保留格式粘贴（WPS 原生 Ctrl+Shift+V） */
+  aiPasteGuide: function () {
+    Utils.alert(
+      'AI 格式转换（保留原格式粘贴）：\n\n' +
+      '1. 在豆包 / DeepSeek / Kimi 等 AI 中生成内容\n' +
+      '2. 全选复制（Ctrl+C）\n' +
+      '3. 在 WPS 文档中定位光标\n' +
+      '4. 按 Ctrl+Shift+V 选择性粘贴 →「保留源格式」\n\n' +
+      '若需转为标书常用样式，可用「格式清理 → 格式统一」\n' +
+      '配合「序号处理 / 标题处理」快速规范。',
+      'AI 格式转换');
+    return 0;
+  },
+
+  /* ---------------- 签字盖章汇总 ----------------
+   * 判定规则 v2（逐行对齐收费版 qzghz.js）：
+   *   · 以「段落」为单位，一段最多一条，落款块里的名称/签字/盖章/日期不拆成多条
+   *   · 锚点是「动作词」，长度只量「标签段」（段首到首个冒号与动作词中更靠前者）
+   *   · 先用结构判（有动作词 + 标签段短），再用标点、目录点线、条款句式挡正文
+   *   · 页码按命中位置取：优先 Information(1)（显示页码），退回 Information(3)（物理）
+   *   · 位置一律来自段落 Range.Start/End，不做「全文字符偏移 → Range」换算
+   */
+  _SIG_MAX_FULL: 60,
+  _SIG_MAX_HEAD: 26,
+  _SIG_MAX_ITEMS: 400,
+  _SIG_CHUNK: 200,
+  _SIG_WORDS: [
+    '签字盖章', '盖章签字', '电子签章', '电子签字', '电子签名', '电子印章', '电子公章',
+    '加盖电子章', '盖电子章', '加盖单位公章', '盖单位公章', '加盖公章',
+    '合同专用章', '财务专用章', '盖单位章', '盖法人章', '盖公章',
+    '电子章', '单位公章', '企业公章', '单位章', '企业章',
+    '骑缝章', '合同章', '财务章', '法人章', '名章', '私章',
+    '签字', '签名', '签署', '盖章', '签章', '公章', '印章', '印鉴', '手印', '指印'
+  ],
+  _SIG_KIND: {
+    '签字盖章': 'both', '盖章签字': 'both', '电子签章': 'both', '签章': 'both',
+    '手印': 'sign', '指印': 'sign', '姓名': 'sign'
+  },
+  _SIG_RE_NAME: /(法定代表人|法人代表|授权代表|投标人代表|供应商代表|委托代理人|项目负责人|技术负责人|负责人|经办人|联系人|投标人|供应商|联合体)[^，。；：:、]{0,6}姓名/,
+  _SIG_RE_BAD: /(应当|不得|按照|依据|否则|须|之日起|后生效|要求)/,
+  _SIG_LABEL: { sign: '签字', seal: '盖章', both: '签章' },
+  _SIG_ACT: null,
+
+  _sigInit: function () {
+    if (Convenient._SIG_ACT) { return Convenient._SIG_ACT; }
+    var W = Convenient._SIG_WORDS.slice(0);
+    W.sort(function (a, b) { return b.length - a.length; }); // 长的优先，「盖电子章」不被「公章」截断
+    Convenient._SIG_ACT = new RegExp('(' + W.join('|') + ')');
+    return Convenient._SIG_ACT;
+  },
+  /** 实质字数：只数汉字 / 字母 / 数字 */
+  _sigCore: function (s) {
+    return String(s == null ? '' : s).replace(/[^\u4e00-\u9fa5A-Za-z0-9]/g, '').length;
+  },
+  /** 疑似：短行且没有任何填写痕迹（无冒号 / 下划线 / 括弧），多半是标题或说明文字 */
+  _sigLowHint: function (t, coreT) {
+    return !/[：:＿_（）()【】]/.test(t) && coreT <= 6;
+  },
+  _sigKindOf: function (w) {
+    var K = Convenient._SIG_KIND;
+    if (K[w]) { return K[w]; }
+    var q = w.indexOf('签') >= 0, z = w.indexOf('章') >= 0;
+    if (q && z) { return 'both'; }
+    if (z || w.indexOf('盖') >= 0 || w.indexOf('印') >= 0) { return 'seal'; }
+    return 'sign';
+  },
+  /** 判定一个段落是不是签字盖章位；命中返回 {i,len,w,k,low} */
+  _sigHit: function (txt) {
+    var t = String(txt == null ? '' : txt).replace(/[\x01\x07\x0c\r\v\t\n]/g, ' ');
+    var m = Convenient._sigInit().exec(t), idx = -1, len = 0, kw = '';
+    if (m) { idx = m.index; len = m[0].length; kw = m[0]; }
+    else {
+      var n = Convenient._SIG_RE_NAME.exec(t);
+      if (!n) { return null; }
+      idx = n.index + n[0].length - 2; len = 2; kw = '姓名';
+    }
+    var coreT = Convenient._sigCore(t);
+    if (coreT > Convenient._SIG_MAX_FULL) { return null; }        // 整行护栏
+    var cut = idx, c = t.search(/[：:]/);
+    if (c >= 0 && c < cut) { cut = c; }
+    if (Convenient._sigCore(t.substring(0, cut)) > Convenient._SIG_MAX_HEAD) { return null; }
+    if (/[。，；;]/.test(t)) { return null; }                       // 完整句子 → 正文条款
+    if (/(…{2,}|\.{4,})/.test(t)) { return null; }                 // 目录点线
+    if (/[^（(]并加盖/.test(t)) { return null; }                   // 「并加盖」在括号外是条款
+    if (Convenient._SIG_RE_BAD.test(t)) { return null; }            // 条款句式
+    var k = Convenient._sigKindOf(kw);
+    if (k !== 'both' && /^[^。，；;）)】]{0,4}章/.test(t.substring(idx + len, idx + len + 6))) { k = 'both'; }
+    return { i: idx, len: len, w: kw, k: k, low: Convenient._sigLowHint(t, coreT) };
+  },
+  /** 摘要：命中前后各取一段 */
+  _sigContext: function (txt, i, len) {
+    var s = Math.max(0, i - 12), e = Math.min(txt.length, i + len + 26);
+    var str = txt.substring(s, e).replace(/[\x01\x07\x0c\r\v\t　]/g, ' ').replace(/\s+/g, ' ');
+    str = str.replace(/^\s+|\s+$/g, '');
+    return (s > 0 ? '…' : '') + str + (e < txt.length ? '…' : '');
+  },
+  /** 取 s 处 len 个字符的文本、页码、是否在表格内 */
+  _sigProbe: function (doc, s, len) {
+    var r = null, txt = '';
+    try { r = doc.Range(s, s + len); txt = String(r.Text || ''); } catch (e) { r = null; }
+    var p = 0, phy = false, tbl = false;
+    if (r) {
+      try { p = Number(r.Information(1)) || 0; } catch (e1) { p = 0; }
+      if (!p) { phy = true; try { p = Number(r.Information(3)) || 0; } catch (e2) { p = 0; } }
+      try { tbl = !!r.Information(12); } catch (e3) { tbl = false; }
+    }
+    return { txt: txt, p: p, phy: phy, tbl: tbl };
+  },
+  /** 段落集合：兼容 doc.Paragraphs / doc.Content.Paragraphs */
+  _sigParas: function (doc) {
+    try { if (doc && doc.Paragraphs && Number(doc.Paragraphs.Count) > 0) { return doc.Paragraphs; } } catch (e) {}
+    try { return doc.Content.Paragraphs; } catch (e2) {}
+    return null;
+  },
+  /** 处理一段：一段最多产出一条。
+   *  acc.defer=true 时只做判定，不调用任何 WPS 接口（页码由 fillPagesAsync 延后补算），
+   *  这是大文档不卡死的关键：判定阶段零 COM 调用。
+   */
+  _sigCollect: function (doc, txt, ps, pe, acc) {
+    var h = Convenient._sigHit(txt);
+    if (!h) { return; }
+    if (acc.out.length >= Convenient._SIG_MAX_ITEMS) { acc.truncated++; return; }
+    var s = ps + h.i, e = Math.min(pe, s + h.len);
+    var ctx = Convenient._sigContext(txt, h.i, h.len);
+    if (acc.defer) {
+      acc.out.push({
+        t: h.k, s: s, e: e, p: 0, phy: false, tbl: false,
+        low: h.low, c: ctx, _w: h.w, _ps: ps, _pe: pe
+      });
+      return;
+    }
+    var pr = Convenient._sigProbe(doc, s, Math.max(1, e - s));
+    if (pr.txt !== h.w) {  // 读回来不是命中词 → 放大到整段，宁可选中整段也不指错地方
+      s = ps; e = Math.max(ps + 1, pe - 1);
+      pr = Convenient._sigProbe(doc, ps, Math.min(24, Math.max(1, pe - ps)));
+    }
+    acc.out.push({
+      t: h.k, s: s, e: e, p: pr.p, phy: pr.phy, tbl: pr.tbl,
+      low: h.low, c: ctx
+    });
+  },
+
+  /** 把 doc.Content.Text 切成段落，与 WPS Paragraphs.Item(i).Range.Text 等价：
+   *  以 \r 为段结束；若 \r 后紧跟 \a（表格单元格/行结束标记），该 \a 归入本段，
+   *  这样每段的 s/e 偏移与 WPS 的 Range.Start/End 完全对齐。
+   *  返回 [{txt,s,e}]，纯字符串运算，不需要任何 COM 调用。
+   */
+  _sigSplitText: function (full) {
+    var out = [], start = 0, i = 0, L = full.length;
+    while (i < L) {
+      var cr = full.indexOf('\r', i);          // 跳跃查找，避免逐字符扫描大文档
+      if (cr < 0) { break; }
+      var end = cr + 1;
+      if (end < L && full.charAt(end) === '\x07') { end++; }
+      out.push({ txt: full.substring(start, end), s: start, e: end });
+      start = end; i = end;
+    }
+    if (start < L) { out.push({ txt: full.substring(start), s: start, e: L }); }
+    return out;
+  },
+
+  /** 同步扫描（兼容旧调用），返回收费版结构 {t,s,e,p,phy,tbl,low,c} */
+  scanSignatures: function () {
+    var out = [], doc = null, ps = null, total = 0, i = 1;
+    var acc = { out: out, truncated: 0, defer: false };
+    try { doc = Utils.getDoc(); } catch (e) {}
+    if (!doc) { return out; }
+    ps = Convenient._sigParas(doc);
+    if (!ps) { return out; }
+    try { total = Number(ps.Count) || 0; } catch (e2) { return out; }
+    for (; i <= total; i++) {
+      try {
+        var p = ps.Item(i), r = p.Range;
+        var txt = String(r.Text || ''), st = Number(r.Start), en = Number(r.End);
+        if (!txt || st < 0) { continue; }
+        Convenient._sigCollect(doc, txt, st, en, acc);
+      } catch (e3) {}
+    }
+    return out;
+  },
+
+  /** 精确模式：逐段落（与收费版 qzghz.js 完全同路径），但批更小、主动让出 UI。
+   *  只在需要核对结果数时使用；默认走极速模式。
+   */
+  _scanExact: function (acc, onProgress, finish, shouldStop) {
+    var doc = null, ps = null, total = 0, idx = 1;
+    try { doc = Utils.getDoc(); } catch (e) {}
+    try { ps = Convenient._sigParas(doc); total = ps ? (Number(ps.Count) || 0) : 0; } catch (e2) { total = 0; }
+    if (!total) { finish(); return; }
+    function step() {
+      try { if (shouldStop && shouldStop()) { finish(); return; } } catch (e3) {}
+      var end = Math.min(total, idx + 99);
+      for (; idx <= end; idx++) {
+        try {
+          var p = ps.Item(idx), r = p.Range;
+          var txt = String(r.Text || ''), st = Number(r.Start), en = Number(r.End);
+          if (!txt || st < 0) { continue; }
+          Convenient._sigCollect(doc, txt, st, en, acc);
+        } catch (e4) {}
+      }
+      try { if (onProgress) { onProgress(Math.min(idx - 1, total), total); } } catch (e5) {}
+      if (idx <= total) { setTimeout(step, 15); }
+      else { finish(); }
+    }
+    setTimeout(step, 20);
+  },
+
+  /** 极速模式：一次性读全文（仅 1 次 COM 调用），之后全部是纯 JS 判定。
+   *  判定函数 _sigHit 与收费版 v2 逐字一致，命中结果不变；页码延后到 fillPagesAsync。
+   */
+  _scanFast: function (acc, onProgress, finish, shouldStop) {
+    var doc = null;
+    try { doc = Utils.getDoc(); } catch (e) {}
+    setTimeout(function () {
+      try { if (shouldStop && shouldStop()) { finish(); return; } } catch (e0) {}
+      var full = '';
+      try { full = String(doc && doc.Content ? (doc.Content.Text || '') : ''); } catch (e1) { full = ''; }
+      if (!full) { // 取不到全文（受保护文档/异常）→ 自动回退精确模式
+        Convenient._scanExact(acc, onProgress, finish, shouldStop);
+        return;
+      }
+      var paras = Convenient._sigSplitText(full), i = 0;
+      try { if (onProgress) { onProgress(0, paras.length); } } catch (e2) {}
+      function step() {
+        try { if (shouldStop && shouldStop()) { finish(); return; } } catch (e3) {}
+        var end = Math.min(paras.length, i + 1500);
+        for (; i < end; i++) {
+          Convenient._sigCollect(doc, paras[i].txt, paras[i].s, paras[i].e, acc);
+        }
+        try { if (onProgress) { onProgress(i, paras.length); } } catch (e4) {}
+        if (i < paras.length) { setTimeout(step, 10); }
+        else { finish(); }
+      }
+      setTimeout(step, 10);
+    }, 20);
+  },
+
+  /** 分批异步扫描：onProgress(cur,total) 刷新进度；shouldStop() 为真则中止。
+   *  opts.mode: 'fast'（默认，推荐）/ 'exact'（逐段核对用）。
+   *  返回清单里 p 暂为 0，由 fillPagesAsync 分批补页码（可跳过）。
+   */
+  scanSignaturesAsync: function (onProgress, done, shouldStop, opts) {
+    opts = opts || {};
+    var found = [], acc = { out: found, truncated: 0, defer: true };
+    var finish = function () { if (done) { done(found); } };
+    if (opts.mode === 'exact') { Convenient._scanExact(acc, onProgress, finish, shouldStop); }
+    else { Convenient._scanFast(acc, onProgress, finish, shouldStop); }
+  },
+
+  /** 页码补算：每批 2 条，逐条调用 Information(1)（大文档上重分页很慢），
+   *  每批之间主动让出 UI，可随时停止/跳过。判定阶段已完成，跳过页码不影响清单内容。
+   */
+  fillPagesAsync: function (list, onProgress, done, shouldStop) {
+    var doc = null, i = 0;
+    try { doc = Utils.getDoc(); } catch (e) {}
+    function finish(stopped) { if (done) { done(list, !!stopped); } }
+    if (!doc || !list || !list.length) { finish(false); return; }
+    function step() {
+      try { if (shouldStop && shouldStop()) { finish(true); return; } } catch (e0) {}
+      var end = Math.min(list.length, i + 2);
+      for (; i < end; i++) {
+        var it = list[i];
+        try {
+          var pr = Convenient._sigProbe(doc, it.s, Math.max(1, it.e - it.s));
+          if (it._w && pr.txt !== it._w) {   // 偏移校验失败 → 退回整段（与精确模式一致）
+            it.s = it._ps; it.e = Math.max(it._ps + 1, it._pe - 1);
+            pr = Convenient._sigProbe(doc, it._ps, Math.min(24, Math.max(1, it._pe - it._ps)));
+          }
+          it.p = pr.p; it.phy = pr.phy; it.tbl = pr.tbl;
+          try { delete it._w; delete it._ps; delete it._pe; } catch (e2) {}
+        } catch (e3) {}
+      }
+      try { if (onProgress) { onProgress(i, list.length); } } catch (e4) {}
+      if (i < list.length) { setTimeout(step, 15); }
+      else { finish(false); }
+    }
+    setTimeout(step, 20);
+  },
+
+  /** 定位到清单中的某一处：选中命中范围并滚动过去，失败则按页码跳转 */
+  gotoSignature: function (item) {
+    if (!item) { return false; }
+    var app = null, doc = null;
+    try { app = Utils.getApplication(); } catch (e) {}
+    try { doc = Utils.getDoc(); } catch (e2) {}
+    if (!doc && app) { try { doc = app.ActiveDocument; } catch (e3) {} }
+    if (!doc) { return false; }
+    try {
+      var s = Number(item.s), e4 = Number(item.e);
+      if (isNaN(s) || isNaN(e4)) { throw new Error('bad range'); }
+      var r = doc.Range(s, e4);
+      r.Select();
+      try { app.ActiveWindow.ScrollIntoView(r, true); } catch (e5) {}
+      return true;
+    } catch (e6) {}
+    try { app.Selection.GoTo(1, 1, Number(item.p) || 1); return true; } catch (e7) {}
+    return false;
+  },
+
+  /** 复制清单：按「第N处（类型）——第M页」，优先 execCommand，失败再试 WPS 剪贴板 */
+  copySignatureList: function (list) {
+    if (!list || !list.length) { return false; }
+    var pages = {}, pn = 0, i, p;
+    for (i = 0; i < list.length; i++) { p = list[i].p; if (!pages[p]) { pages[p] = 1; pn++; } }
+    var lines = [];
+    for (i = 0; i < list.length; i++) {
+      lines.push('第' + (i + 1) + '处（' + (Convenient._SIG_LABEL[list[i].t] || '签字') +
+        '）——第' + (list[i].p || '?') + '页');
+    }
+    var txt = '签字盖章汇总（共 ' + list.length + ' 处，涉及 ' + pn + ' 页）\n' + lines.join('\n');
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = txt; ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e1) { ok = false; }
+      document.body.removeChild(ta);
+      if (ok) { return true; }
+    } catch (e2) {}
+    try {
+      var cb = Utils.getApplication().Clipboard;
+      if (cb && cb.SetText) { cb.SetText(txt); return true; }
+    } catch (e3) {}
+    return false;
+  },
+
+  /** 生成签字盖章汇总文本（兼容旧入口） */
+  signatureSummary: function () {
+    var list = Convenient.scanSignatures();
+    if (!list.length) { Utils.alert('未扫描到签字盖章相关位置。'); return 0; }
+    var txt = '签字盖章位置汇总（共 ' + list.length + ' 处）\n================================\n';
+    for (var i = 0; i < list.length; i++) {
+      txt += (i + 1) + '. 第 ' + (list[i].p || '?') + ' 页 [' +
+        (Convenient._SIG_LABEL[list[i].t] || '签字') + ']：' + list[i].c + '\n';
+    }
+    try {
+      var clipboard = Utils.getApplication().Clipboard;
+      if (clipboard && clipboard.SetText) { clipboard.SetText(txt); }
+    } catch (e) {}
+    Utils.alert(txt, '签字盖章汇总');
+    return list.length;
+  },
+
+  /** 英文标点转中文 */
+  punctuation: function () { return CleanProcess.punctuation(); }
+};

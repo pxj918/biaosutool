@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  本地加载项注册示例。
+  用法：把本文件内容合并到 WPS 加载项注册文件：
+    %APPDATA%\kingsoft\wps\jsaddons\publish.xml
+  并把下面 file:/// 路径改为你本机实际的安装目录（即本仓库文件夹复制到
+  jsaddons 下并重命名后的 BiaoShuToolbox_1.0.0 目录）。
+
+  注意：本示例只注册本免费工具，不含任何第三方在线加载项。
+-->
+<jsplugins>
+    <jsplugin url="file:///C:/Users/你的用户名/AppData/Roaming/kingsoft/wps/jsaddons/BiaoShuToolbox_1.0.0" name="BiaoShuToolbox" type="wps" enable="enable_dev" version="1.0.0"/>
+</jsplugins>

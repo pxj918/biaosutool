@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script src="errbar.js"></script>
+<meta charset="UTF-8">
+<title>图片压缩</title>
+<link rel="stylesheet" href="shell.css">
+<script src="../js/utils.js"></script>
+<script src="../js/lib/jszip.min.js"></script>
+<script src="../js/docxUtils.js"></script>
+<script src="../js/ImgZip.js"></script>
+<script src="common.js"></script>
+<script src="shell.js"></script>
+<style>
+.level-card{border:1px solid #e3e8ef;border-radius:6px;padding:8px 10px;margin:6px 0;background:#fff;cursor:pointer}
+.level-card:hover{border-color:#1f4e9c;background:#fafcff}
+.level-card.sel{border-color:#1f4e9c;box-shadow:0 0 0 2px rgba(31,78,156,.1)}
+.level-card .t{font-weight:bold;color:#1f4e9c;font-size:12px}
+.level-card .d{color:#98a2b3;font-size:11px;margin-top:2px}
+.stat{background:#f7f9fc;border:1px solid #e3e8ef;border-radius:5px;padding:8px 10px;font-size:11px;color:#5a6b82;line-height:1.8;margin-top:8px;display:none}
+.stat b{color:#2b3a4f}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <span class="logo">压</span><h1>图片压缩</h1><span class="ready">同学，早点下班！</span>
+</header>
+
+<div class="pin-top">
+  <div class="tip">真正减小文件体积（重编码 docx 内的图片），非仅改显示尺寸</div>
+  <div class="warn">⚠ 压缩会替换文档内的图片，操作前请另存备份。仅支持已保存到磁盘的 .docx。</div>
+</div>
+
+<div class="scroll-area">
+
+  <div class="card">
+    <div class="card-hd">
+      <span class="card-ic">档</span>
+      <span class="card-tx"><span class="card-nm">压缩档位</span><span class="card-sb">按用途选择压缩强度，可先统计再决定</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <div class="level-card sel" data-level="light"><div class="t">轻度压缩</div><div class="d">长边 ≤2200px · 质量85 · 保留打印质量</div></div>
+      <div class="level-card" data-level="std"><div class="t">标准压缩</div><div class="d">长边 ≤1600px · 质量75 · 屏幕阅读与投屏</div></div>
+      <div class="level-card" data-level="max"><div class="t">极限压缩</div><div class="d">长边 ≤1100px · 质量60 · 上传与邮件发送</div></div>
+      <div class="rw"><span class="lb">跳过小图</span><input type="number" id="zip-skipkb" class="w60" value="0" min="0" step="10"> KB 以下不压（0=全压）</div>
+      <button type="button" class="card-run alt" onclick="doScan()">统计可压缩图片</button>
+      <div class="stat" id="zip-stat"></div>
+      <p class="hint">原理：解包 docx → 读取 word/media 原图 → Canvas 重编码 → 原地替换。画布/文本框/组合内的图片不参与统计。</p>
+    </div>
+  </div>
+
+</div>
+
+<div class="pin-bottom">
+  <div id="bar" class="bar"><i id="barFill"></i></div>
+  <div class="summary" id="summary">选择档位后先统计，再执行压缩</div>
+  <div class="foot-btns">
+    <button type="button" class="btn alt" onclick="location.reload()">重置</button>
+    <button type="button" class="btn" id="btn-apply" onclick="doApply()" disabled>开始压缩</button>
+  </div>
+  <div id="status" style="margin-top:6px"></div>
+</div>
+
+<script>
+var curLevel = 'light';
+var curPlan = null;
+
+(function(){
+  var cards=document.querySelectorAll('.level-card');
+  for(var i=0;i<cards.length;i++){
+    (function(c){
+      c.onclick=function(){
+        for(var j=0;j<cards.length;j++) cards[j].className='level-card';
+        c.className='level-card sel'; curLevel=c.getAttribute('data-level');
+        if(curPlan) renderStat(curPlan);
+      };
+    })(cards[i]);
+  }
+})();
+
+function doScan(){
+  var app=null; try{app=wps.WpsApplication();}catch(e){}
+  if(!app){ UI.status('无法连接 WPS 应用。','err'); return; }
+  UI.busy(true); UI.freeze(true);
+  UI.status('正在读取文档并统计图片…','busy');
+  UI.progress(0,100);
+  document.getElementById('btn-apply').disabled=true;
+  curPlan=null;
+  setTimeout(function(){
+    var skipKB=parseInt(document.getElementById('zip-skipkb').value,10)||0;
+    try{
+      var p=ImgZip.scan(app,function(t){ UI.status(t||'正在统计…','busy'); },{skipSmallKB:skipKB});
+      p.then(function(plan){
+        UI.freeze(false); UI.busy(false); UI.progress(100,100);
+        if(!plan || !plan.ok){ UI.status((plan&&plan.error)||'统计失败。','err'); return; }
+        curPlan=plan;
+        renderStat(plan);
+        document.getElementById('btn-apply').disabled=false;
+        Shell.summary('已统计：可压缩 <b>'+((plan.base&&plan.base.inScope)||0)+'</b> 张 · 当前档位 <b>'+curLevel+'</b>');
+        UI.status('统计完成，请选择档位后点"开始压缩"。','ok');
+      },function(err){
+        UI.freeze(false); UI.busy(false);
+        UI.status('统计出错：'+(err&&err.message||err),'err');
+      });
+    }catch(e){ UI.freeze(false); UI.busy(false); UI.status('统计出错：'+(e.message||e),'err'); }
+  },30);
+}
+
+function renderStat(plan){
+  var box=document.getElementById('zip-stat');
+  var base=plan.base||{};
+  var totals=plan.totals||{};
+  var h='<div>文档图片 <b>'+(base.count||0)+'</b> 张，其中可压缩 <b>'+(base.inScope||0)+'</b> 张，原始体积 <b>'+ImgZip.fmtSize(totals.orig||0)+'</b></div>';
+  var levels=plan.levels||{};
+  for(var i=0;i<ImgZip.LEVEL_KEYS.length;i++){
+    var k=ImgZip.LEVEL_KEYS[i];
+    var lv=ImgZip.LEVELS[k];
+    var sz=levels[k];
+    var txt='—';
+    if(sz && sz.bytes!==undefined){
+      txt=ImgZip.fmtSize(sz.bytes)+'（省 '+(sz.pct||0)+'%）';
+    }
+    h+='<div>'+lv.name+' → '+txt+(k===curLevel?' ◀当前':'')+'</div>';
+  }
+  var skip=ImgZip.buildSkipReason(plan.skipped);
+  if(skip) h+='<div style="color:#98a2b3">'+skip+'</div>';
+  if(plan.outOfScope && plan.outOfScope.container) h+='<div style="color:#98a2b3">容器内图片 '+plan.outOfScope.container+' 张未参与</div>';
+  box.innerHTML=h; box.style.display='block';
+}
+
+function doApply(){
+  if(!curPlan){ UI.status('请先点"统计可压缩图片"。','err'); return; }
+  var app=null; try{app=wps.WpsApplication();}catch(e){}
+  UI.busy(true); UI.freeze(true);
+  UI.status('正在压缩并替换图片…','busy');
+  UI.progress(0,100);
+  try{
+    var p=ImgZip.apply(app,curPlan,curLevel,function(t){ UI.status(t||'正在压缩…','busy'); });
+    p.then(function(r){
+      UI.freeze(false); UI.busy(false); UI.progress(100,100);
+      if(!r || !r.ok){ UI.status((r&&r.error)||'压缩失败。','err'); return; }
+      var msg='压缩完成（'+(r.level||curLevel)+'）：替换 '+(r.replaced||0)+' 张';
+      if(r.failed>0) msg+='，失败 '+r.failed+' 张';
+      UI.status(msg+'。','ok');
+      curPlan=null; document.getElementById('btn-apply').disabled=true;
+      document.getElementById('zip-stat').style.display='none';
+      Shell.summary('压缩完成，可重新统计或重置');
+    },function(err){
+      UI.freeze(false); UI.busy(false);
+      UI.status('压缩出错：'+(err&&err.message||err),'err');
+    });
+  }catch(e){ UI.freeze(false); UI.busy(false); UI.status('压缩出错：'+(e.message||e),'err'); }
+}
+</script>
+</body>
+</html>

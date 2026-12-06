@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script src="errbar.js"></script>
+<meta charset="UTF-8">
+<title>批量插入</title>
+<link rel="stylesheet" href="shell.css">
+<script src="../js/utils.js"></script>
+<script src="../js/InsertProcess.js"></script>
+<!-- PDF.js 开源引擎：静态引入，file:// 下 worker 走主线程模式 -->
+<script src="../js/lib/pdfjs/pdf.min.js"></script>
+<script src="../js/lib/pdfjs/pdf.worker.min.js"></script>
+<script src="../js/lib/pdfjs/cmaps-data.js"></script>
+<script src="../js/lib/pdfjs/cmap-factory.js"></script>
+<script src="../js/PdfProcess.js"></script>
+<script src="common.js"></script>
+<script src="shell.js"></script>
+<style>
+/* 模式按钮（对标收费版顶部四宫格） */
+.modes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.mode-btn{border:1px solid #dbe3ee;background:#fff;border-radius:8px;padding:9px 2px;text-align:center;cursor:pointer;font-family:inherit;color:#5a6b82}
+.mode-btn .mi{display:block;font-size:17px;line-height:1.2;color:#7b8aa0}
+.mode-btn .mt{display:block;font-size:11px;margin-top:3px}
+.mode-btn.active{border-color:#1f4e9c;background:#eef4fd;color:#1f4e9c;box-shadow:inset 0 0 0 1px #1f4e9c}
+.mode-btn.active .mi{color:#1f4e9c}
+/* 步骤卡 */
+.step{background:#fff;border:1px solid #e3e8ef;border-radius:9px;margin-bottom:8px;overflow:hidden}
+.step:last-child{margin-bottom:0}
+.step-hd{display:flex;align-items:center;gap:8px;padding:8px 11px;border-bottom:1px solid #eef1f5}
+.step-no{width:20px;height:20px;border-radius:50%;background:#1f4e9c;color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;flex:none}
+.step-nm{font-size:13px;font-weight:bold;color:#2b3a4f}
+.step-x{margin-left:auto;font-size:11px;color:#98a2b3}
+.step-bd{padding:10px 11px}
+/* 大拖拽区 */
+.drop-big{border:2px dashed #c9d2de;border-radius:8px;padding:18px 10px;text-align:center;cursor:pointer;background:#fafcff}
+.drop-big:hover{border-color:#1f4e9c;background:#f0f6ff}
+.drop-big .di{font-size:26px;color:#1f4e9c;line-height:1}
+.drop-big .dt{font-size:12px;color:#2b3a4f;font-weight:bold;margin-top:6px}
+.drop-big .ds{font-size:11px;color:#98a2b3;margin-top:4px;line-height:1.5}
+/* 文件行 */
+.frow{display:flex;align-items:center;gap:5px;padding:5px 6px;border-bottom:1px dashed #e6ecf4;font-size:12px;color:#5a6b82}
+.frow:last-child{border-bottom:none}
+.frow .fn{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.frow .fx{border:none;background:#f2f5f9;color:#8a94a6;border-radius:4px;padding:2px 6px;cursor:pointer;font-size:11px;font-family:inherit;flex:none}
+.frow .fx:hover{background:#e8f0fb;color:#1f4e9c}
+.frow .fx.rm:hover{background:#fdecea;color:#b53b34}
+.frow .fm{font-size:10px;color:#98a2b3;flex:none}
+/* 开关 */
+.sw{position:relative;width:34px;height:18px;border-radius:9px;background:#cdd5e0;cursor:pointer;flex:none;transition:background .15s}
+.sw i{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}
+.sw.on{background:#1f4e9c}
+.sw.on i{left:18px}
+/* 提示 / 说明 */
+.note{background:#eef4fd;border:1px solid #d7e5f8;color:#4a6288;border-radius:5px;padding:7px 9px;font-size:11px;line-height:1.6;margin-top:8px}
+.help{color:#7b8798;font-size:11px;line-height:1.8;margin:0;padding-left:18px}
+.help b{color:#1f4e9c}
+.btn.danger{background:#b94b4b}
+.btn.danger:hover{background:#993b3b}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <span class="logo">入</span><h1>批量插入</h1><span class="ready">同学，早点下班！</span>
+</header>
+
+<div class="pin-top">
+  <div class="modes" id="modes">
+    <button type="button" class="mode-btn active" data-m="pdf"><span class="mi">▣</span><span class="mt">PDF 文件</span></button>
+    <button type="button" class="mode-btn" data-m="word"><span class="mi">▤</span><span class="mt">Word 文件</span></button>
+    <button type="button" class="mode-btn" data-m="folder"><span class="mi">▧</span><span class="mt">文件夹图片</span></button>
+    <button type="button" class="mode-btn" data-m="grid"><span class="mi">▦</span><span class="mt">图片多列多行</span></button>
+  </div>
+</div>
+
+<div class="scroll-area" id="scroll">
+
+  <!-- ===================== PDF 文件 ===================== -->
+  <div class="pane" id="pane-pdf">
+    <div class="step">
+      <div class="step-hd"><span class="step-no">1</span><span class="step-nm">选择文件</span><span class="step-x">支持拖拽 · 可多选</span></div>
+      <div class="step-bd">
+        <div class="drop-big" id="dropPdf"><div class="di">＋</div><div class="dt">把 PDF 文件拖到这里</div><div class="ds">或 点击选择文件 · 逐页转成图片插入，可多选</div></div>
+        <input type="file" id="filePdf" accept=".pdf,application/pdf" multiple style="display:none">
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-hd"><span class="step-no">2</span><span class="step-nm">已选列表</span><span class="step-x" id="cntPdf">尚未选择文件</span></div>
+      <div class="step-bd">
+        <div class="listbox" id="listPdf"></div>
+        <div class="selbar"><button type="button" class="btn sm alt" onclick="clearFiles('pdf')">清空列表</button><span class="mini">点 ↑ ↓ 调整插入顺序，× 移除</span></div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-hd"><span class="step-no">3</span><span class="step-nm">插入设置</span></div>
+      <div class="step-bd">
+        <div class="rw"><span class="lb">输出清晰度</span>
+          <span class="seg" id="dpiSeg">
+            <button type="button" class="seg-btn active" data-v="300">标准 300</button>
+            <button type="button" class="seg-btn" data-v="400">高清 400</button>
+            <button type="button" class="seg-btn" data-v="600">超清 600</button>
+          </span>
+        </div>
+        <div class="rw" style="margin-top:9px"><span class="lb">图片格式</span>
+          <span class="seg" id="fmtSeg">
+            <button type="button" class="seg-btn active" data-v="jpeg">JPEG · 体积小</button>
+            <button type="button" class="seg-btn" data-v="png">PNG · 无损清晰</button>
+          </span>
+        </div>
+        <div class="note">建议先关闭 WPS 图片压缩，否则插入后仍会被压糊：<br>文件 → 选项 → 编辑 → 勾选「不提示且不压缩文件中图像」</div>
+        <div class="rw" style="margin-top:9px"><span class="lb" onclick="toggleSw('swTitle')" style="cursor:pointer">文件名作为标题</span><span class="sw" id="swTitle" onclick="toggleSw('swTitle')"><i></i></span><span class="mini">每个 PDF 前分页，文件名单独成段标题</span></div>
+        <div class="rw" style="margin-top:7px"><span class="lb" onclick="toggleSw('swWidth')" style="cursor:pointer">图片设为页宽</span><span class="sw on" id="swWidth" onclick="toggleSw('swWidth')"><i></i></span></div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-hd"><span class="step-nm">使用说明</span></div>
+      <div class="step-bd"><ol class="help">
+        <li>先在文档里点一下，让光标停在要插入的位置。</li>
+        <li>插入过程中<b>请不要点击、滚动或编辑文档</b>，也不要切换文档，以免影响插入位置。</li>
+        <li>转换在后台逐页进行，可点「中止」停止；图片临时写入系统临时目录，插入后自动删除。</li>
+      </ol></div>
+    </div>
+  </div>
+
+  <!-- ===================== Word 文件 ===================== -->
+  <div class="pane" id="pane-word" style="display:none">
+    <div class="step">
+      <div class="step-hd"><span class="step-no">1</span><span class="step-nm">选择文件</span><span class="step-x">按列表顺序合并</span></div>
+      <div class="step-bd">
+        <div class="drop-big" id="dropWord"><div class="di">＋</div><div class="dt">点击选择 Word 文件</div><div class="ds">或 在下方手动填写完整路径，每行一个</div></div>
+        <textarea id="manualWord" rows="2" placeholder="每行一个 .doc/.docx 文件的完整路径" style="margin-top:8px"></textarea>
+        <div class="selbar"><button type="button" class="btn sm alt" onclick="addManual('word')">添加路径</button></div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-hd"><span class="step-no">2</span><span class="step-nm">已选列表</span><span class="step-x" id="cntWord">尚未选择文件</span></div>
+      <div class="step-bd">
+        <div class="listbox" id="listWord"></div>
+        <div class="selbar"><button type="button" class="btn sm alt" onclick="clearFiles('word')">清空列表</button><span class="mini">点 ↑ ↓ 调整合并顺序，× 移除</span></div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-hd"><span class="step-no">3</span><span class="step-nm">插入设置</span></div>
+      <div class="step-bd">
+        <div class="rw"><span class="lb" onclick="toggleSw('swWordBreak')" style="cursor:pointer">每个文件后分页</span><span class="sw" id="swWordBreak" onclick="toggleSw('swWordBreak')"><i></i></span><span class="mini">合并多个文档时分段更清晰</span></div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-hd"><span class="step-nm">使用说明</span></div>
+      <div class="step-bd"><ol class="help">
+        <li>将光标定位到插入位置后，再点底部「插入到光标」。</li>
+        <li>文件按「已选列表」中的顺序依次合并，可用箭头调整。</li>
+        <li>若当前 WPS 版本不支持文件对话框，请在文本框手动填写完整路径。</li>
+      </ol></div>
+    </div>
+  </div>
+
+  <!-- ===================== 文件夹图片 ===================== -->
+  <div class="pane" id="pane-folder" style="display:none">
+    <div class="step">
+      <div class="step-hd"><span class="step-no">1</span><span class="step-nm">选择文件</span><span class="step-x">按顺序插入</span></div>
+      <div class="step-bd">
+        <div class="drop-big" id="dropFolder"><div class="di">＋</div><div class="dt">点击选择图片文件</div><div class="ds">或 在下方手动填写完整路径，每行一个</div></div>
+        <textarea id="manualFolder" rows="2" placeholder="每行一个图片文件的完整路径" style="margin-top:8px"></textarea>
+        <div class="selbar"><button type="button" class="btn sm alt" onclick="addManual('folder')">添加路径</button></div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-hd"><span class="step-no">2</span><span class="step-nm">已选列表</span><span class="step-x" id="cntFolder">尚未选择文件</span></div>
+      <div class="step-bd">
+        <div class="listbox" id="listFolder"></div>
+        <div class="selbar"><button type="button" class="btn sm alt" onclick="clearFiles('folder')">清空列表</button><span class="mini">点 ↑ ↓ 调整插入顺序，× 移除</span></div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-hd"><span class="step-no">3</span><span class="step-nm">插入设置</span></div>
+      <div class="step-bd">
+        <div class="rw"><span class="lb" onclick="toggleSw('swFolderWidth')" style="cursor:pointer">图片缩放至页宽</span><span class="sw on" id="swFolderWidth" onclick="toggleSw('swFolderWidth')"><i></i></span><span class="mini">保持宽高比</span></div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-hd"><span class="step-nm">使用说明</span></div>
+      <div class="step-bd"><ol class="help">
+        <li>先把光标停在要插入图片的位置。</li>
+        <li>图片按「已选列表」顺序逐张插入，可用箭头调整。</li>
+        <li>若需保持原图尺寸，请关闭「图片缩放至页宽」。</li>
+      </ol></div>
+    </div>
+  </div>
+
+  <!-- ===================== 图片多列多行 ===================== -->
+  <div class="pane" id="pane-grid" style="display:none">
+    <div class="step">
+      <div class="step-hd"><span class="step-no">1</span><span class="step-nm">选择文件</span><span class="step-x">按指定列数排布</span></div>
+      <div class="step-bd">
+        <div class="drop-big" id="dropGrid"><div class="di">＋</div><div class="dt">点击选择图片文件</div><div class="ds">或 在下方手动填写完整路径，每行一个</div></div>
+        <textarea id="manualGrid" rows="2" placeholder="每行一个图片文件的完整路径" style="margin-top:8px"></textarea>
+        <div class="selbar"><button type="button" class="btn sm alt" onclick="addManual('grid')">添加路径</button></div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-hd"><span class="step-no">2</span><span class="step-nm">已选列表</span><span class="step-x" id="cntGrid">尚未选择文件</span></div>
+      <div class="step-bd">
+        <div class="listbox" id="listGrid"></div>
+        <div class="selbar"><button type="button" class="btn sm alt" onclick="clearFiles('grid')">清空列表</button><span class="mini">点 ↑ ↓ 调整排列顺序，× 移除</span></div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-hd"><span class="step-no">3</span><span class="step-nm">插入设置</span></div>
+      <div class="step-bd">
+        <div class="rw"><span class="lb">列数</span>
+          <span class="stepper"><button type="button" data-for="gCols" data-step="-1">−</button><input type="number" id="gCols" value="2" min="1" max="10"><button type="button" data-for="gCols" data-step="1">＋</button></span>
+          <span class="mini">1 - 10 列，自动计算行数</span>
+        </div>
+        <div class="rw" style="margin-top:9px"><span class="lb" onclick="toggleSw('swGridName')" style="cursor:pointer">插入图片名称</span><span class="sw on" id="swGridName" onclick="toggleSw('swGridName')"><i></i></span></div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-hd"><span class="step-nm">使用说明</span></div>
+      <div class="step-bd"><ol class="help">
+        <li>先把光标停在要插入阵列的位置，程序会插入表格并逐格放图。</li>
+        <li>图片按「已选列表」顺序从左到右、从上到下排列。</li>
+        <li>每张图片自动缩放至单元格宽度并保持宽高比。</li>
+      </ol></div>
+    </div>
+  </div>
+
+</div>
+
+<div class="pin-bottom">
+  <div class="summary" id="summary"></div>
+  <div class="foot-btns">
+    <button type="button" class="btn" id="execBtn" onclick="doExec()">开始转换并插入</button>
+    <button type="button" class="btn danger" id="stopBtn" onclick="stopPdf()" style="display:none">中止</button>
+  </div>
+  <div id="status"></div>
+  <div class="bar" id="bar"><i id="barFill"></i></div>
+</div>
+
+<script>
+/* ==================== 通用状态 ==================== */
+var currentMode = 'pdf';
+var files = { pdf: [], word: [], folder: [], grid: [] };
+var pdfBusy = false;
+var MODE_NAME = { pdf: 'PDF 转图片', word: 'Word 合并', folder: '文件夹图片', grid: '图片多列多行' };
+var EXEC_LABEL = { pdf: '开始转换并插入', word: '插入到光标', folder: '插入图片', grid: '插入图片阵列' };
+var CAP = { pdf: 'Pdf', word: 'Word', folder: 'Folder', grid: 'Grid' };
+
+function cap(m) { return CAP[m] || 'Pdf'; }
+function esc(s) {
+  s = String(s == null ? '' : s);
+  s = s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  s = s.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  return s;
+}
+function displayName(f) {
+  if (typeof f === 'string') { var p = f.split(/[\\/]/); return p[p.length - 1]; }
+  return (f && f.name) ? f.name : '';
+}
+function toggleSw(id) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  el.className = (el.className.indexOf('on') >= 0) ? 'sw' : 'sw on';
+  refreshSummary();
+}
+function swOn(id) {
+  var el = document.getElementById(id);
+  return !!(el && el.className.indexOf('on') >= 0);
+}
+
+/* ==================== 模式切换 ==================== */
+function switchMode(m) {
+  if (!MODE_NAME[m]) return;
+  currentMode = m;
+  var bs = document.querySelectorAll('#modes .mode-btn');
+  for (var i = 0; i < bs.length; i++) {
+    bs[i].className = (bs[i].getAttribute('data-m') === m) ? 'mode-btn active' : 'mode-btn';
+  }
+  var ps = document.querySelectorAll('.pane');
+  for (var j = 0; j < ps.length; j++) {
+    ps[j].style.display = (ps[j].id === 'pane-' + m) ? '' : 'none';
+  }
+  try { document.getElementById('scroll').scrollTop = 0; } catch (e) {}
+  document.getElementById('execBtn').innerHTML = EXEC_LABEL[m];
+  renderList();
+  refreshSummary();
+}
+
+/* ==================== 文件列表 ==================== */
+function addFiles(mode, arr) {
+  if (!mode || !arr) return;
+  var dst = files[mode];
+  for (var i = 0; i < arr.length; i++) {
+    var it = arr[i];
+    var nm = displayName(it);
+    if (!nm) continue;
+    var dup = false;
+    for (var j = 0; j < dst.length; j++) {
+      if (displayName(dst[j]) === nm) { dup = true; break; }
+    }
+    if (!dup) dst.push(it);
+  }
+  renderList();
+  refreshSummary();
+}
+function renderList() {
+  var m = currentMode, arr = files[m], c = cap(m);
+  var box = document.getElementById('list' + c);
+  var cnt = document.getElementById('cnt' + c);
+  if (!box) return;
+  var h = '';
+  for (var i = 0; i < arr.length; i++) {
+    var nm = displayName(arr[i]);
+    var extra = (typeof arr[i] !== 'string' && arr[i].size) ? (' (' + Math.round(arr[i].size / 1024) + ' KB)') : '';
+    h += '<div class="frow"><span class="fn" title="' + esc(nm) + '">' + esc(nm) + '<span class="fm">' + esc(extra) + '</span></span>'
+      + '<span class="fm">' + (i + 1) + '</span>'
+      + '<button type="button" class="fx" onclick="moveFile(' + i + ',-1)" title="上移">↑</button>'
+      + '<button type="button" class="fx" onclick="moveFile(' + i + ',1)" title="下移">↓</button>'
+      + '<button type="button" class="fx rm" onclick="delFile(' + i + ')" title="移除">×</button></div>';
+  }
+  if (!arr.length) h = '<div class="mini" style="padding:6px">还没有选择文件 —— 选好后在这里列出，可调整顺序</div>';
+  box.innerHTML = h;
+  if (cnt) cnt.textContent = arr.length ? ('已选 ' + arr.length + ' 个文件') : '尚未选择文件';
+}
+function moveFile(i, d) {
+  var arr = files[currentMode];
+  var j = i + d;
+  if (i < 0 || j < 0 || j >= arr.length) return;
+  var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+  renderList();
+}
+function delFile(i) {
+  var arr = files[currentMode];
+  if (i >= 0 && i < arr.length) arr.splice(i, 1);
+  renderList();
+  refreshSummary();
+}
+function clearFiles(mode) {
+  files[mode] = [];
+  if (mode === 'pdf') { try { document.getElementById('filePdf').value = ''; } catch (e) {} }
+  renderList();
+  refreshSummary();
+}
+function addManual(mode) {
+  var ta = document.getElementById('manual' + cap(mode));
+  if (!ta) return;
+  var lines = String(ta.value || '').split(/\r?\n/), arr = [];
+  for (var i = 0; i < lines.length; i++) { var s = lines[i].trim(); if (s) arr.push(s); }
+  if (!arr.length) { UI.status('请先填写文件路径，每行一个。', 'err'); return; }
+  addFiles(mode, arr);
+  ta.value = '';
+  UI.status('已添加 ' + arr.length + ' 个路径', 'ok');
+}
+function pickPaths(mode) {
+  var flt = (mode === 'word') ? '*.doc;*.docx' : '*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff';
+  var got = InsertProcess.pickFiles(true, flt);
+  if (got && got.length) {
+    addFiles(mode, got);
+    UI.status('已选择 ' + got.length + ' 个文件', 'ok');
+  } else {
+    UI.status('未选择文件，或当前 WPS 版本不支持文件对话框。可在下方手动填写完整路径。', 'busy');
+  }
+}
+
+/* ==================== 拖拽 / 点击选择 ==================== */
+function bindDrop(dropId, inputId, mode, isPdf) {
+  var d = document.getElementById(dropId);
+  if (!d) return;
+  d.onclick = function () {
+    if (isPdf && inputId) document.getElementById(inputId).click();
+    else pickPaths(mode);
+  };
+  d.ondragover = function (e) { e.preventDefault(); d.style.borderColor = '#1f4e9c'; };
+  d.ondragleave = function () { d.style.borderColor = '#c9d2de'; };
+  d.ondrop = function (e) {
+    e.preventDefault(); d.style.borderColor = '#c9d2de';
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+      if (isPdf) {
+        addFiles('pdf', e.dataTransfer.files);
+      } else {
+        UI.status('拖放无法取得本地完整路径，请点击此区域用文件对话框选择，或在下方手动填写路径。', 'busy');
+      }
+    }
+  };
+}
+
+/* ==================== 摘要 ==================== */
+function refreshSummary() {
+  var m = currentMode, arr = files[m], extra = '';
+  if (m === 'pdf') extra = ' · <b>' + esc(Shell.segVal('dpiSeg')) + ' DPI</b> · ' + esc(String(Shell.segVal('fmtSeg')).toUpperCase());
+  if (m === 'grid') extra = ' · <b>' + esc(document.getElementById('gCols').value) + '</b> 列';
+  if (m === 'word') extra = swOn('swWordBreak') ? ' · 每文件后分页' : '';
+  if (m === 'folder') extra = swOn('swFolderWidth') ? ' · 缩放至页宽' : '';
+  Shell.summary('当前模式：<b>' + MODE_NAME[m] + '</b> · 已选 <b>' + arr.length + '</b> 个文件' + extra);
+}
+
+/* ==================== 执行 ==================== */
+function doExec() {
+  if (pdfBusy) return;
+  var m = currentMode, arr = files[m];
+  if (!arr.length) { UI.status('请先选择文件。', 'err'); return; }
+  if (m === 'pdf') { runPdf(arr); return; }
+  UI.once(function () {
+    if (m === 'word') {
+      var o = { files: arr };
+      if (swOn('swWordBreak')) o.pageBreak = true;
+      return InsertProcess.mergeWord(o);
+    }
+    if (m === 'folder') return InsertProcess.folderImages({ files: arr, toWidth: swOn('swFolderWidth') });
+    if (m === 'grid') return InsertProcess.imageGrid({ files: arr, cols: document.getElementById('gCols').value, withName: swOn('swGridName') });
+    return 0;
+  }, EXEC_LABEL[m]);
+}
+
+/* ==================== PDF 转换 ==================== */
+function runPdf(arr) {
+  pdfBusy = true;
+  document.getElementById('execBtn').style.display = 'none';
+  document.getElementById('stopBtn').style.display = 'block';
+  UI.status('正在转换 PDF，请勿关闭面板…', 'busy');
+  var opts = {
+    dpi: Shell.segVal('dpiSeg'),
+    format: Shell.segVal('fmtSeg'),
+    quality: 0.85,
+    asTitle: swOn('swTitle'),
+    toWidth: swOn('swWidth'),
+    onProgress: function (msg, cur, total) {
+      if (total > 0) UI.progress(cur, total);
+      UI.status(msg, 'busy');
+    },
+    onDone: function (ok, fail, msg) {
+      pdfBusy = false;
+      document.getElementById('execBtn').style.display = 'block';
+      document.getElementById('stopBtn').style.display = 'none';
+      UI.hideProgress();
+      UI.status(msg, (fail && !ok) ? 'err' : 'ok');
+    }
+  };
+  PdfProcess.convertAndInsert(arr, opts);
+}
+function stopPdf() { PdfProcess.abort(); UI.status('已请求中止，正在收尾…', 'busy'); }
+
+/* ==================== 初始化 ==================== */
+(function () {
+  var bs = document.querySelectorAll('#modes .mode-btn');
+  for (var i = 0; i < bs.length; i++) {
+    (function (b) { b.onclick = function () { switchMode(b.getAttribute('data-m')); }; })(bs[i]);
+  }
+  bindDrop('dropPdf', 'filePdf', 'pdf', true);
+  bindDrop('dropWord', null, 'word', false);
+  bindDrop('dropFolder', null, 'folder', false);
+  bindDrop('dropGrid', null, 'grid', false);
+  document.getElementById('filePdf').onchange = function () {
+    if (this.files && this.files.length) addFiles('pdf', this.files);
+  };
+  var dpi = document.getElementById('dpiSeg'), fmt = document.getElementById('fmtSeg');
+  if (dpi) dpi.onchange = refreshSummary;
+  if (fmt) fmt.onchange = refreshSummary;
+  var gc = document.getElementById('gCols');
+  if (gc) {
+    gc.onchange = refreshSummary;
+    var gstep = document.querySelectorAll('#pane-grid .stepper button');
+    for (var k = 0; k < gstep.length; k++) {
+      (function (b) { b.addEventListener('click', function () { setTimeout(refreshSummary, 0); }); })(gstep[k]);
+    }
+  }
+  switchMode('pdf');
+})();
+</script>
+</body>
+</html>

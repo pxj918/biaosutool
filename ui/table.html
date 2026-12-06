@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script src="errbar.js"></script>
+<meta charset="UTF-8">
+<title>表格批量处理</title>
+<link rel="stylesheet" href="common.css">
+<script src="../js/utils.js"></script>
+<script src="../js/TableProcess.js"></script>
+<script src="common.js"></script>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:"Microsoft YaHei",sans-serif;font-size:13px;color:#333;background:#eef1f5;display:flex;flex-direction:column;overflow:hidden}
+.top{flex:none;height:46px;display:flex;align-items:center;gap:9px;padding:0 14px;background:#fff;border-bottom:1px solid #e3e8ef}
+.top .logo{width:24px;height:24px;border-radius:7px;color:#fff;background:linear-gradient(135deg,#3b7be0,#1f4e9c);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:bold}
+.top h1{margin:0;font-size:14px;font-weight:600;color:#20242b}
+.top .ready{margin-left:auto;font-size:11px;color:#8a94a6}
+.pin-top{flex:none;background:#eef1f5;padding:10px 10px 9px;border-bottom:1px solid #dde3ec}
+.scope-row{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.scope-lb{font-size:11px;color:#98a2b3;flex:none}
+.seg{display:flex;gap:2px;background:#e4e9f1;border-radius:7px;padding:2px;flex:1 1 auto;min-width:0}
+.seg-btn{flex:1 1 0;min-width:0;border:none;background:transparent;padding:5px 3px;font-size:12px;color:#5a6b82;border-radius:5px;cursor:pointer;font-family:inherit;white-space:nowrap;overflow:hidden;position:relative}
+.seg-btn.active{background:#fff;color:#1f4e9c;font-weight:bold;box-shadow:0 1px 3px rgba(31,78,156,.18)}
+.ck-line{display:flex;align-items:center;gap:6px;font-size:12px;color:#5a6b82;cursor:pointer}
+.ck-line input{margin:0;flex:none}
+.scroll-area{flex:1 1 auto;overflow-y:auto;min-height:0;padding:10px}
+.mode-row{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.legend{font-size:11px;color:#98a2b3;line-height:1.5;margin-bottom:10px}
+.card{background:#fff;border:1px solid #e3e8ef;border-radius:9px;margin-bottom:7px;overflow:hidden}
+.card:last-child{margin-bottom:0}
+.card-hd{display:flex;align-items:center;gap:9px;padding:9px 11px;cursor:pointer}
+.card-hd:hover{background:#f7f9fc}
+.card-ic{width:26px;height:26px;border-radius:7px;flex:none;display:flex;align-items:center;justify-content:center;background:#e8f0fb;color:#1f4e9c;font-size:12px;font-weight:bold}
+.card-tx{flex:1 1 auto;min-width:0}
+.card-nm{display:block;font-size:13px;font-weight:bold;color:#2b3a4f;line-height:1.3}
+.card-sb{display:block;font-size:11px;color:#7b8798;line-height:1.35;margin-top:1px}
+.card-tag{flex:none;font-size:11px;padding:1px 7px;border-radius:8px;background:#e8f7ee;color:#2e7d32;display:none}
+.card-tag.on{display:inline-block}
+.card-cv{flex:none;color:#98a2b3}
+.card.open .card-cv{transform:rotate(180deg)}
+.card.open .card-bd{display:block}
+.card-bd{display:none;padding:10px 11px;border-top:1px solid #eef1f5}
+.rw{display:flex;align-items:center;gap:6px;margin-bottom:8px;font-size:12px;color:#5a6b82}
+.rw:last-child{margin-bottom:0}
+.lb{flex:none;color:#7b8798;font-size:12px;min-width:34px}
+.sel{flex:1 1 auto;min-width:0;border:1px solid #c9d2de;border-radius:4px;padding:4px 6px;font-size:12px;font-family:inherit;background:#fff;color:#333}
+.sel:focus,input:focus{outline:none;border-color:#1f4e9c}
+.num{flex:none;width:58px;border:1px solid #c9d2de;border-radius:4px;padding:4px 6px;font-size:12px;font-family:inherit}
+.u{color:#98a2b3;font-size:11px;flex:none}
+.hint{color:#98a2b3;font-size:11px;line-height:1.5;margin-top:7px}
+.fs-dot{position:absolute;top:4px;right:5px;width:6px;height:6px;border-radius:50%;background:#2fb344;display:none}
+.seg-btn.has .fs-dot{display:block}
+.fs-line{display:flex;align-items:center;margin-bottom:7px}
+.fs-line:last-child{margin-bottom:0}
+.fs-lb{width:32px;flex:none;color:#7b8798;font-size:12px}
+.fs-pane{display:none}
+/* 字体/对齐点选按钮组（对齐收费版） */
+.fs-btnline,.fs-chipsline{align-items:flex-start}
+.fs-btnwrap{display:flex;flex-wrap:wrap;align-items:center;gap:4px;flex:1 1 auto;min-width:0}
+.fs-btn{border:1px solid #d3dae4;background:#fff;color:#5a6b82;border-radius:5px;padding:4px 8px;font-size:12px;cursor:pointer;font-family:inherit;white-space:nowrap}
+.fs-btn.on{background:#e8f0fb;border-color:#1f4e9c;color:#1f4e9c;font-weight:bold}
+.fs-btn:hover{border-color:#1f4e9c}
+.fs-narrow{flex:0 1 96px;width:96px;min-width:72px;padding:3px 4px;font-size:11px}
+.fs-num{flex:none;width:46px}
+.fs-hex{flex:0 1 92px;width:92px;min-width:70px;border:1px solid #c9d2de;border-radius:4px;padding:3px 5px;font-size:11px;font-family:inherit;color:#333}
+.fs-picksw{flex:none;width:26px;height:24px;border:1px solid #c9d2de;border-radius:4px;background:#fff;cursor:pointer;padding:2px;display:flex;align-items:center;justify-content:center}
+.fs-picksw i{display:block;width:100%;height:100%;border-radius:2px;background:#000}
+.fs-chips{display:flex;flex-wrap:wrap;gap:3px;flex:1 1 auto;min-width:0}
+.fs-chips button{width:15px;height:15px;border-radius:3px;border:1px solid #c9d2de;cursor:pointer;padding:0}
+.fs-chips button.on{outline:2px solid #1f4e9c;outline-offset:1px}
+.al-ibrow{display:flex;gap:4px;flex:1 1 auto;min-width:0}
+.al-ibtn{width:28px;height:25px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #c9d2de;border-radius:5px;background:#fff;color:#6b7a90;cursor:pointer;padding:0}
+.al-ibtn svg{pointer-events:none}
+.al-ibtn.on{background:#e8f0fb;border-color:#1f4e9c;color:#1f4e9c}
+.al-ibtn:hover{border-color:#1f4e9c}
+/* 边框线条卡片（对齐收费版：线型列表 + 6 条线点选 + 颜色/粗细） */
+.bgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.bgroup{min-width:0}
+.bh{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#5a6b82;font-weight:bold;margin-bottom:5px}
+.bcount{font-weight:normal;color:#98a2b3;font-size:10px}
+.styleList{height:150px;overflow-y:auto;border:1px solid #d3dae4;border-radius:5px;background:#fff}
+.styleItem{display:flex;align-items:center;gap:6px;padding:4px 6px;font-size:11px;color:#5a6b82;cursor:pointer;border-bottom:1px solid #f0f2f6}
+.styleItem:last-child{border-bottom:none}
+.styleItem:hover{background:#f2f6fc}
+.styleItem.on{background:#e8f0fb;color:#1f4e9c;font-weight:bold}
+.styleItem svg{flex:none}
+.applyMain{display:flex;gap:8px;align-items:center}
+.bprev{flex:1 1 auto;min-width:0}
+.edgeBtns{flex:none;display:flex;flex-direction:column;gap:4px}
+.edgeRow{display:flex;gap:3px}
+.edgeBtn{border:1px solid #c9d2de;border-radius:4px;background:#fff;color:#8a94a6;font-size:11px;padding:3px 7px;cursor:pointer;font-family:inherit;min-width:26px}
+.edgeBtn.on{background:#e8f0fb;border-color:#1f4e9c;color:#1f4e9c;font-weight:bold}
+.bcolor .sel,.bwidth .sel{width:100%}
+.mini-seg{display:inline-flex;gap:2px;background:#e4e9f1;border-radius:6px;padding:2px;flex:none}
+.mini-seg button{border:none;background:transparent;padding:3px 10px;font-size:12px;color:#5a6b82;border-radius:4px;cursor:pointer;font-family:inherit;white-space:nowrap}
+.mini-seg button.on{background:#fff;color:#1f4e9c;font-weight:bold}
+.al-row{display:inline-flex;gap:3px;flex:none}
+.al-row button{width:26px;height:24px;border:1px solid #c9d2de;border-radius:4px;background:#fff;color:#5a6b82;cursor:pointer;font-size:11px;font-family:inherit;padding:0}
+.al-row button.on{background:#e8f0fb;border-color:#1f4e9c;color:#1f4e9c;font-weight:bold}
+.grid4{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin-top:2px}
+.grid4 label{display:flex;align-items:center;gap:4px;font-size:12px;color:#7b8798}
+.grid4 input{width:100%;min-width:0;border:1px solid #c9d2de;border-radius:4px;padding:3px 5px;font-size:12px;font-family:inherit}
+.stp{display:inline-flex;align-items:center;gap:4px;flex:none}
+.stp button{width:22px;height:24px;border:1px solid #c9d2de;border-radius:4px;background:#f7f9fc;color:#5a6b82;cursor:pointer;font-family:inherit;padding:0}
+.sh-theme{display:flex;align-items:center;gap:8px;margin:6px 0 9px}
+.sh-dots{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.sh-dots button{width:18px;height:18px;border-radius:50%;border:1px solid #c9d2de;cursor:pointer;padding:0;position:relative}
+.sh-dots button.on{box-shadow:0 0 0 2px #fff,0 0 0 3px #1f4e9c}
+.sh-dots button.on:after{content:'✓';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:bold;text-shadow:0 0 2px rgba(0,0,0,.6)}
+.sh-dots button.sh-pick{background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);border:1px solid #c9d2de}
+.sh-dots button.sh-pick.has-c{box-shadow:none}
+.sh-dots button.sh-pick.on{box-shadow:0 0 0 2px #fff,0 0 0 3px #1f4e9c}
+.sh-dots button.sh-pick.on:after{color:#fff;text-shadow:0 0 3px #000,0 0 2px #000}
+.sh-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.sh-item{display:flex;align-items:center;gap:4px}
+.sh-item .sh-ck{flex:1 1 auto;display:flex;align-items:center;gap:3px;font-size:11px;color:#5a6b82;cursor:pointer;white-space:nowrap}
+.sh-item input[type=checkbox]{margin:0}
+.sh-sw{width:26px;height:20px;border:1px solid #c9d2de;border-radius:3px;padding:0;cursor:pointer;flex:none;background:#fff}
+.sh-sw:disabled{opacity:.45;cursor:not-allowed}
+/* 轻量取色浮层 */
+.ck-pop{position:fixed;z-index:9999;width:246px;background:#fff;border:1px solid #c9d2de;border-radius:7px;box-shadow:0 6px 20px rgba(31,78,156,.18);padding:10px;display:none;font-family:inherit}
+.ck-pop.open{display:block}
+.ck-pop .ck-t{font-size:12px;color:#4a5a70;margin-bottom:7px}
+.ck-pop .ck-grid{display:grid;grid-template-columns:repeat(10,1fr);gap:3px}
+.ck-pop .ck-grid button{width:100%;height:17px;border:1px solid #d5dce6;border-radius:2px;padding:0;cursor:pointer}
+.ck-pop .ck-grid button.on{outline:2px solid #1f4e9c;outline-offset:1px}
+.ck-pop .ck-in{display:flex;align-items:center;gap:6px;margin-top:9px}
+.ck-pop .ck-in input[type=text]{flex:1 1 auto;min-width:0;border:1px solid #c9d2de;border-radius:4px;padding:3px 6px;font-size:12px;font-family:inherit}
+.ck-pop .ck-in input[type=color]{width:28px;height:24px;border:1px solid #c9d2de;border-radius:4px;padding:0;cursor:pointer}
+.ck-pop .ck-ft{display:flex;justify-content:flex-end;gap:6px;margin-top:9px}
+.ck-pop .ck-ft button{border:1px solid #c9d2de;background:#f7f9fc;border-radius:4px;padding:3px 10px;font-size:12px;color:#5a6b82;cursor:pointer;font-family:inherit}
+.ck-pop .ck-ft button.pri{background:#1f4e9c;border-color:#1f4e9c;color:#fff}
+.sh-br{display:flex;align-items:center;gap:5px;margin-top:8px;font-size:11px;color:#7b8798}
+.sh-pv-hd{display:flex;align-items:center;gap:6px;margin:10px 0 5px;font-size:11px;color:#98a2b3}
+.sh-pv-hd .ln{flex:1 1 auto;height:1px;background:#eef1f5}
+.sh-pv{display:flex;justify-content:center;width:100%}
+.sh-pv table{border-collapse:collapse;font-size:8px;color:#7b8798;text-align:center;table-layout:fixed;width:100%}
+.sh-pv td{border:1px solid #c8d2e0;height:16px;padding:0;overflow:hidden}
+.rw-clean{flex-wrap:nowrap;gap:10px}
+.rw-clean .ck-line{flex:0 0 auto;white-space:nowrap}
+.pin-bottom{flex:none;background:#fff;border-top:1px solid #e3e8ef;padding:8px 10px 10px;box-shadow:0 -1px 5px rgba(31,78,156,.07)}
+.sum{font-size:11px;color:#98a2b3;line-height:1.4;margin-bottom:6px;min-height:16px}
+.sum b{color:#1f4e9c}
+.foot-row{display:flex;align-items:center;gap:8px}
+.bar{flex:1 1 auto;height:5px;background:#e4e9f1;border-radius:3px;overflow:hidden;display:none}
+.bar i{display:block;height:100%;background:#1f4e9c;width:0}
+.btn-reset{flex:none;padding:8px 15px;font-size:12px;border:1px solid #c9d2de;border-radius:6px;background:#f7f9fc;color:#5a6b82;cursor:pointer;font-family:inherit}
+.btn-run{flex:1 1 auto;padding:9px;font-size:13px;font-weight:bold;background:#1f4e9c;color:#fff;border:none;border-radius:6px;cursor:pointer;font-family:inherit}
+.btn-run:hover{background:#163c78}
+.btn-run:disabled,.btn-reset:disabled{opacity:.6;cursor:default}
+#status{display:none;font-size:11px;line-height:1.5;margin-bottom:6px;padding:5px 7px;border-radius:4px}
+#status.ok{display:block;background:#e8f7ee;color:#2e7d32}
+#status.err{display:block;background:#fdecea;color:#b53b34}
+#status.busy{display:block;background:#e8f0fb;color:#1f4e9c}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <span class="logo">表</span>
+  <h1>表格批量处理</h1>
+  <span class="ready">配置后一次执行</span>
+</header>
+
+<div class="pin-top">
+  <div class="scope-row">
+    <span class="scope-lb">范围</span>
+    <div class="seg" id="scopeSeg">
+      <button type="button" class="seg-btn active" data-v="all">全文表格</button>
+      <button type="button" class="seg-btn" data-v="sel">选区内表格</button>
+    </div>
+  </div>
+  <label class="ck-line"><input type="checkbox" id="chkNested"> 仅处理嵌套表格（表格中的表格）</label>
+</div>
+
+<div class="scroll-area">
+
+  <div class="mode-row">
+    <span class="scope-lb">模式</span>
+    <div class="seg" id="modeSeg">
+      <button type="button" class="seg-btn active" data-v="normal">常规处理</button>
+      <button type="button" class="seg-btn" data-v="style">整体套用样式</button>
+    </div>
+  </div>
+  <div class="legend" id="legend">改动即生效 · 保持「不改变」的项不会被修改</div>
+
+  <div id="paneNormal">
+
+    <!-- 卡片1 字体与字号 -->
+    <div class="card" data-name="字体与字号">
+      <div class="card-hd"><span class="card-ic">A</span><span class="card-tx"><span class="card-nm">字体与字号</span><span class="card-sb">批量设置字体、字号、颜色、加粗、行距</span></span><span class="card-tag"></span><span class="card-cv">▾</span></div>
+      <div class="card-bd">
+        <div class="seg" id="fsSeg">
+          <button type="button" class="seg-btn active" data-sec="fsR1">首行<i class="fs-dot"></i></button>
+          <button type="button" class="seg-btn" data-sec="fsC1">首列<i class="fs-dot"></i></button>
+          <button type="button" class="seg-btn" data-sec="fsO">其他单元格<i class="fs-dot"></i></button>
+        </div>
+        <div id="fsPanes" style="margin-top:9px"></div>
+        <div class="hint">首行、首列可分别设置；其余单元格统一设置（交叉格按首行）。</div>
+      </div>
+    </div>
+
+    <!-- 卡片2 单元格对齐 -->
+    <div class="card" data-name="单元格对齐">
+      <div class="card-hd"><span class="card-ic">⊞</span><span class="card-tx"><span class="card-nm">单元格对齐</span><span class="card-sb">首行、首列、其他单元格的横竖对齐</span></span><span class="card-tag"></span><span class="card-cv">▾</span></div>
+      <div class="card-bd">
+        <div class="seg" id="alSeg">
+          <button type="button" class="seg-btn active" data-sec="alR1">首行<i class="fs-dot"></i></button>
+          <button type="button" class="seg-btn" data-sec="alC1">首列<i class="fs-dot"></i></button>
+          <button type="button" class="seg-btn" data-sec="alO">其他单元格<i class="fs-dot"></i></button>
+        </div>
+        <div id="alPanes" style="margin-top:9px"></div>
+        <div class="hint">首行、首列可分别设置；其余单元格统一设置（交叉格按首行）。</div>
+      </div>
+    </div>
+
+    <!-- 卡片3 边框线条 -->
+    <div class="card" data-name="边框线条">
+      <div class="card-hd"><span class="card-ic">#</span><span class="card-tx"><span class="card-nm">边框线条</span><span class="card-sb">设置线条类型、颜色、粗细</span></span><span class="card-tag"></span><span class="card-cv">▾</span></div>
+      <div class="card-bd">
+        <div class="bgrid">
+          <div class="bgroup bstyle">
+            <div class="bh"><span>线型</span><span class="bcount">14 种</span></div>
+            <div class="styleList" id="bdStyleList"></div>
+          </div>
+          <div class="bgroup bapply">
+            <div class="bh"><span>应用到</span><span class="bcount" id="bdLineCount">6 条线 · 可点选</span></div>
+            <div class="applyMain">
+              <div class="bprev" id="bdPreview"></div>
+              <div class="edgeBtns">
+                <div class="edgeRow">
+                  <button type="button" class="edgeBtn on" data-edge="hTop">上</button>
+                  <button type="button" class="edgeBtn on" data-edge="hMid">中</button>
+                  <button type="button" class="edgeBtn on" data-edge="hBottom">下</button>
+                </div>
+                <div class="edgeRow">
+                  <button type="button" class="edgeBtn on" data-edge="vLeft">左</button>
+                  <button type="button" class="edgeBtn on" data-edge="vMid">中</button>
+                  <button type="button" class="edgeBtn on" data-edge="vRight">右</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="bgroup bcolor">
+            <div class="bh"><span>颜色</span></div>
+            <select class="sel" id="bdColorSel">
+              <option value="">保持原样</option>
+              <option value="#000000">黑色</option><option value="#FFFFFF">白色</option><option value="#808080">灰色</option>
+              <option value="#C00000">深红</option><option value="#FF0000">红色</option><option value="#0070C0">蓝色</option>
+              <option value="#00B050">绿色</option><option value="#FFC000">橙色</option><option value="#FFFF00">黄色</option>
+            </select>
+            <input type="color" id="bdColor" value="#000000" style="width:100%;height:26px;margin-top:4px;border:1px solid #c9d2de;border-radius:4px;padding:1px;background:#fff">
+          </div>
+          <div class="bgroup bwidth">
+            <div class="bh"><span>粗细</span></div>
+            <select class="sel" id="bdWidth">
+              <option value="">保持原样</option><option value="2">0.25 磅</option><option value="4">0.5 磅</option>
+              <option value="6">0.75 磅</option><option value="8">1 磅</option><option value="12">1.5 磅</option>
+              <option value="18">2.25 磅</option><option value="24">3 磅</option><option value="48">6 磅</option>
+            </select>
+          </div>
+        </div>
+        <div class="hint" id="bdHint">线型 / 粗细 / 颜色都保持原样时跳过边框处理。可点选上方 6 条线决定应用范围。</div>
+      </div>
+    </div>
+
+    <!-- 卡片4 底纹颜色 -->
+    <div class="card" data-name="底纹颜色">
+      <div class="card-hd"><span class="card-ic">▦</span><span class="card-tx"><span class="card-nm">底纹颜色</span><span class="card-sb">分别为行、列设置底纹颜色</span></span><span class="card-tag"></span><span class="card-cv">▾</span></div>
+      <div class="card-bd">
+        <div class="rw"><label class="ck-line"><input type="checkbox" id="shClear"> 清除所有底纹</label></div>
+        <div class="sh-theme"><span class="lb">主题色</span><div class="sh-dots" id="shTheme"></div></div>
+        <div class="sh-grid" id="shGrid">
+          <div class="sh-item"><label class="sh-ck"><input type="checkbox" id="shFirstRow"><span>首行</span></label><button type="button" class="sh-sw" id="shswFirstRow" title="点击选色"></button><input type="hidden" id="shcFirstRow" value="#4F81BD"></div>
+          <div class="sh-item"><label class="sh-ck"><input type="checkbox" id="shFirstCol"><span>首列</span></label><button type="button" class="sh-sw" id="shswFirstCol" title="点击选色"></button><input type="hidden" id="shcFirstCol" value="#DCE6F1"></div>
+          <div class="sh-item"><label class="sh-ck"><input type="checkbox" id="shBandRow"><span>隔行</span></label><button type="button" class="sh-sw" id="shswBandRow" title="点击选色"></button><input type="hidden" id="shcBandRow" value="#EDF2F9"></div>
+          <div class="sh-item"><label class="sh-ck"><input type="checkbox" id="shBandCol"><span>隔列</span></label><button type="button" class="sh-sw" id="shswBandCol" title="点击选色"></button><input type="hidden" id="shcBandCol" value="#F2F2F2"></div>
+          <div class="sh-item"><label class="sh-ck"><input type="checkbox" id="shLastRow"><span>末行</span></label><button type="button" class="sh-sw" id="shswLastRow" title="点击选色"></button><input type="hidden" id="shcLastRow" value="#DCE6F1"></div>
+          <div class="sh-item"><label class="sh-ck"><input type="checkbox" id="shLastCol"><span>末列</span></label><button type="button" class="sh-sw" id="shswLastCol" title="点击选色"></button><input type="hidden" id="shcLastCol" value="#F2F2F2"></div>
+        </div>
+        <div class="sh-br" id="shBrRow" style="display:none"><span>隔行起始行</span><input type="number" id="shBandStart" class="num" min="1" step="1" placeholder="2"><span>行</span><span style="color:#b0b8c4">留空=第2行起</span></div>
+        <div class="sh-pv-hd"><span>预览</span><span class="ln"></span></div>
+        <div class="sh-pv" id="shPreview"></div>
+        <div class="hint">点主题色可给已勾选区域统一上色；叠加优先级：首行 &gt; 首列 &gt; 末行 &gt; 末列 &gt; 隔行 &gt; 隔列。</div>
+      </div>
+    </div>
+
+    <!-- 卡片5 表格属性 -->
+    <div class="card" data-name="表格属性">
+      <div class="card-hd"><span class="card-ic">⚙</span><span class="card-tx"><span class="card-nm">表格属性</span><span class="card-sb">对齐、边距、行高与宽度</span></span><span class="card-tag"></span><span class="card-cv">▾</span></div>
+      <div class="card-bd">
+        <div class="rw"><label class="ck-line" style="flex:none"><input type="checkbox" id="chkAlign"> 表格对齐</label>
+          <span class="al-row" id="alignRow">
+            <button type="button" data-v="0" title="左对齐">左</button>
+            <button type="button" data-v="1" class="on" title="居中">中</button>
+            <button type="button" data-v="2" title="右对齐">右</button>
+          </span>
+          <select id="alignSel" style="display:none"><option value="0">左</option><option value="1" selected>中</option><option value="2">右</option></select>
+        </div>
+        <div class="rw"><label class="ck-line" style="flex:none"><input type="checkbox" id="chkTableWidth"> 表格宽度</label>
+          <span class="mini-seg" id="widthSeg">
+            <button type="button" data-v="window" class="on">适应窗口</button>
+            <button type="button" data-v="content">适应内容</button>
+          </span>
+          <span class="stp" id="outerWrap" style="display:none"><span class="u">外表宽度</span><input type="number" id="widthOuter" class="num" value="8" min="0.1" step="0.1"><span class="u">cm</span></span>
+          <select id="widthSel" style="display:none"><option value="window" selected>适应窗口</option><option value="content">适应内容</option><option value="outer">外表宽度</option></select>
+        </div>
+        <div class="rw" style="display:block"><label class="ck-line" style="margin-bottom:6px"><input type="checkbox" id="chkCellMargin"> 单元格边距</label>
+          <div class="grid4">
+            <label>上<input type="number" id="marginTop" min="0" step="0.01" value="0"></label>
+            <label>下<input type="number" id="marginBottom" min="0" step="0.01" value="0"></label>
+            <label>左<input type="number" id="marginLeft" min="0" step="0.01" value="0.19"></label>
+            <label>右<input type="number" id="marginRight" min="0" step="0.01" value="0.19"></label>
+          </div>
+        </div>
+        <div class="rw"><label class="ck-line"><input type="checkbox" id="chkAutoFit"> 取消自动重调尺寸以适应内容</label></div>
+        <div class="rw"><label class="ck-line"><input type="checkbox" id="chkCancelHeight"> 取消固定行高（随内容自动调整）</label></div>
+        <div class="rw"><label class="ck-line"><input type="checkbox" id="chkAllowBreak"> 允许跨页断行</label></div>
+        <div class="rw"><label class="ck-line"><input type="checkbox" id="chkTextWrapNone"> 文字环绕设为无</label></div>
+      </div>
+    </div>
+
+    <!-- 卡片6 首行高度 -->
+    <div class="card" data-name="首行高度">
+      <div class="card-hd"><span class="card-ic">▤</span><span class="card-tx"><span class="card-nm">首行高度</span><span class="card-sb">设置每个表格首行的高度</span></span><span class="card-tag"></span><span class="card-cv">▾</span></div>
+      <div class="card-bd">
+        <div class="rw"><input type="number" id="firstRowPad" class="num" min="0" step="0.01" placeholder="留空不处理" style="flex:1 1 auto;width:auto"><span class="u">cm</span>
+          <button type="button" class="stp-btn" id="frpDown" style="width:22px;height:24px;border:1px solid #c9d2de;border-radius:4px;background:#f7f9fc;color:#5a6b82;cursor:pointer;font-family:inherit">−</button>
+          <button type="button" class="stp-btn" id="frpUp" style="width:22px;height:24px;border:1px solid #c9d2de;border-radius:4px;background:#f7f9fc;color:#5a6b82;cursor:pointer;font-family:inherit">+</button>
+          <span class="u">推荐 0.3</span>
+        </div>
+        <div class="hint">填数字即生效（首行上下边距）；留空 = 不处理该项。</div>
+      </div>
+    </div>
+
+    <!-- 卡片7 内容清理 -->
+    <div class="card" data-name="内容清理">
+      <div class="card-hd"><span class="card-ic">✓</span><span class="card-tx"><span class="card-nm">内容清理</span><span class="card-sb">删除空行、空格与首行缩进</span></span><span class="card-tag"></span><span class="card-cv">▾</span></div>
+      <div class="card-bd">
+        <div class="rw rw-clean">
+          <label class="ck-line" title="仅删除表格内容中的空白行"><input type="checkbox" id="chkCleanBlank"> 删除空白行</label>
+          <label class="ck-line" title="半角与全角空格一并删除"><input type="checkbox" id="chkCleanSpaces"> 删除空格</label>
+          <label class="ck-line" title="取消首行缩进，段前段后设为 0"><input type="checkbox" id="chkCleanIndent"> 删除首行缩进</label>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div id="paneStyle" style="display:none">
+    <div class="card open">
+      <div class="card-hd"><span class="card-ic">≡</span><span class="card-tx"><span class="card-nm">整体套用样式</span><span class="card-sb">把表格内所有段落替换为指定样式</span></span></div>
+      <div class="card-bd">
+        <div class="rw"><select class="sel" id="styleSelect"><option value="">（点击「刷新样式」加载文档样式）</option></select>
+          <button type="button" class="btn-reset" id="btnRefreshStyles" style="flex:none;padding:5px 9px">刷新样式</button></div>
+        <div class="hint">套用样式模式下，其余功能不参与执行。</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="pin-bottom">
+  <div class="sum" id="sum">尚未启用任何功能</div>
+  <div id="status"></div>
+  <div class="foot-row">
+    <div class="bar" id="bar"><i id="barFill"></i></div>
+    <button type="button" class="btn-reset" id="btnReset">重置</button>
+    <button type="button" class="btn-run" id="btnRun">开始执行</button>
+  </div>
+</div>
+
+<script>
+/* ---------- 常量 ---------- */
+var FS_SECTIONS = ['fsR1', 'fsC1', 'fsO'];
+var AL_SECTIONS = ['alR1', 'alC1', 'alO'];
+var SH_KEYS = ['FirstRow', 'FirstCol', 'BandRow', 'BandCol', 'LastRow', 'LastCol'];
+var SH_LABEL = {FirstRow:'首行', FirstCol:'首列', BandRow:'隔行', BandCol:'隔列', LastRow:'末行', LastCol:'末列'};
+var THEME = ['#000000','#4F81BD','#C0504D','#9BBB59','#8064A2','#4BACC6','#F79646'];
+var SH_BAND_TINT = 0.55;   /* 隔行/隔列取主题色的淡色调（混白比例） */
+var SH_DEF = {FirstRow:'#4F81BD',FirstCol:'#DCE6F1',BandRow:'#EDF2F9',BandCol:'#F2F2F2',LastRow:'#DCE6F1',LastCol:'#F2F2F2'};
+var SH_CUSTOM = '';
+var CK_PALETTE = ['#000000','#333333','#666666','#999999','#CCCCCC','#FFFFFF','#7F7F7F','#C00000','#FF0000','#FFC000',
+  '#003366','#1F4E79','#2E75B6','#4F81BD','#5B9BD5','#9DC3E6','#DCE6F1','#00B0F0','#4BACC6','#BDD7EE',
+  '#375623','#548235','#70AD47','#9BBB59','#C5E0B4','#E2EFDA','#002060','#203864','#4472C4','#8EA9DB',
+  '#7030A0','#8064A2','#9E7BBF','#C4A7D6','#E4DFEC','#833C00','#C0504D','#E26B0A','#F79646','#F4B183',
+  '#FCE4D6','#FFF2CC','#E2F0D9','#DDEBF7','#EDEDED','#A6A6A6','#D9D9D9','#BFBFBF','#808080','#404040',
+  '#1F4E9C','#2E74B5','#5B9BD5','#A5A5A5','#7F7F7F','#C9D2E0','#EDF2F9','#F2F2F2','#FFE699','#FFD966',
+  '#B4C6E7','#BDD7EE','#C6E0B4','#F8CBAD','#E4DFEC','#D6B656','#9BBB59','#4BACC6','#8064A2','#F79646'];
+var RUNNING = false;
+
+/* ---------- 通用 ---------- */
+function $(id){ return document.getElementById(id); }
+function chk(id){ var e=$(id); return !!(e && e.checked); }
+function val(id){ var e=$(id); return e ? e.value : ''; }
+function segValue(id){
+  var el=$(id); if(!el) return '';
+  var bs=el.querySelectorAll('.seg-btn.active');
+  return bs.length ? bs[0].getAttribute('data-v') || bs[0].getAttribute('data-sec') : '';
+}
+function bindSeg(id, cb){
+  var el=$(id); if(!el) return;
+  var bs=el.querySelectorAll('.seg-btn');
+  for(var i=0;i<bs.length;i++){
+    (function(b){
+      b.onclick=function(){
+        for(var j=0;j<bs.length;j++) bs[j].className='seg-btn'+(bs[j]===b?' active':'');
+        if(cb) cb(b);
+        refreshUI();
+      };
+    })(bs[i]);
+  }
+}
+function opt(v,t,cur){ return '<option value="'+v+'"'+(String(cur)===String(v)?' selected':'')+'>'+t+'</option>'; }
+
+/* ---------- 值仓库辅助：按钮组写入隐藏 select/input，读值逻辑无需改 ---------- */
+function fsBtn(p,mod,v,t){
+  return '<button type="button" class="fs-btn" data-fsb="'+mod+'" data-sec="'+p+'" data-v="'+v+'">'+t+'</button>';
+}
+/* 颜色便捷色板（收费版 16 色） */
+var FS_CHIPS_HEX=['#000000','#FFFFFF','#808080','#C00000','#FF0000','#FFC000','#FFFF00','#92D050','#00B050','#00B0F0','#0070C0','#1F4E9C','#7030A0','#C5A59A','#F2F2F2','#D9D9D9'];
+/* 字体区段生成：字号/颜色/加粗/行距用按钮组+色板（对齐收费版），值存在隐藏控件 */
+function buildFontPane(p){
+  var h='';
+  // 字体：保持下拉
+  h+='<div class="fs-line"><span class="fs-lb">字体</span><select class="sel" id="'+p+'FontSel" style="flex:1 1 auto">'+opt('__none__','不改变')+'</select></div>';
+  // 字号：4 快捷档按钮 + "更多"下拉
+  h+='<div class="fs-line fs-btnline"><span class="fs-lb">字号</span><span class="fs-btnwrap">'+
+     fsBtn(p,'Size','__none__','不改变')+fsBtn(p,'Size','10.5','五号')+fsBtn(p,'Size','12','小四')+fsBtn(p,'Size','14','四号')+fsBtn(p,'Size','16','三号')+
+     '<select class="sel fs-narrow" id="'+p+'SizeSel" title="更多字号">'+opt('__none__','不改变')+'</select></span></div>';
+  // 颜色：不改变按钮 + hex 输入 + 取色按钮 + 16 色块
+  h+='<div class="fs-line fs-btnline"><span class="fs-lb">颜色</span><span class="fs-btnwrap">'+
+     fsBtn(p,'Color','__none__','不改变')+
+     '<input type="text" class="fs-hex" id="'+p+'ColorHex" value="#000000" maxlength="7" title="输入十六进制颜色">'+
+     '<button type="button" class="fs-picksw" id="'+p+'ColorSw" title="自定义颜色"><i id="'+p+'ColorSwI"></i></button>'+
+     '</span></div>';
+  h+='<div class="fs-line fs-chipsline"><span class="fs-lb"></span><span class="fs-chips" id="'+p+'ColorChips"></span></div>';
+  // 加粗：按钮组
+  h+='<div class="fs-line fs-btnline"><span class="fs-lb">加粗</span><span class="fs-btnwrap">'+
+     fsBtn(p,'Bold','__none__','不改变')+fsBtn(p,'Bold','1','加粗')+fsBtn(p,'Bold','0','取消加粗')+'</span></div>';
+  // 行距：4 快捷档按钮 + "更多"下拉 + 数值框
+  h+='<div class="fs-line fs-btnline"><span class="fs-lb">行距</span><span class="fs-btnwrap">'+
+     fsBtn(p,'Ls','__none__','不改变')+fsBtn(p,'Ls','0','单倍')+fsBtn(p,'Ls','1','1.5 倍')+fsBtn(p,'Ls','2','2 倍')+
+     '<select class="sel fs-narrow" id="'+p+'LsSel" title="更多行距">'+opt('__none__','不改变')+opt('3','最小值')+opt('4','固定值')+opt('5','多倍')+'</select>'+
+     '<input type="number" class="num fs-num" id="'+p+'LsVal" value="1" min="0" step="0.1" style="display:none;width:46px">'+
+     '</span></div>';
+  // 隐藏值仓库：保持原有 id 供 readFontSec / reset 使用
+  h+='<input type="hidden" id="'+p+'ColorSel" value="__none__">';
+  h+='<input type="hidden" id="'+p+'Color" value="#000000">';
+  h+='<input type="hidden" id="'+p+'BoldSel" value="__none__">';
+  return '<div class="fs-pane" data-pane="'+p+'"'+(p===FS_SECTIONS[0]?' style="display:block"':'')+'>'+h+'</div>';
+}
+/* 对齐区段生成：垂直/水平各一排图标按钮（对齐收费版） */
+function alIconBtn(p,dir,v,svg,t){
+  return '<button type="button" class="al-ibtn" data-sec="'+p+'" data-dir="'+dir+'" data-v="'+v+'" title="'+t+'">'+svg+'</button>';
+}
+var AL_SVG_NONE='<svg viewBox="0 0 20 20" width="15" height="15"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.2"/><line x1="4.5" y1="15.5" x2="15.5" y2="4.5" stroke="currentColor" stroke-width="1.4"/></svg>';
+function alLineSvg(dir,v){
+  // dir=V 垂直对齐（顶端/居中/底端）；dir=H 水平对齐（左/居中/右）
+  var s='<svg viewBox="0 0 20 20" width="15" height="15">';
+  if(dir==='V'){
+    var y = v==='0'?3:(v==='1'?8:13);
+    s+='<rect x="3" y="2.5" width="14" height="15" rx="1" fill="none" stroke="currentColor" stroke-width="1" opacity=".35"/>';
+    s+='<line x1="3" y1="'+(y+3)+'" x2="17" y2="'+(y+3)+'" stroke="currentColor" stroke-width="1.6"/>';
+    s+='<rect x="6" y="'+y+'" width="8" height="3" rx=".6" fill="currentColor" opacity=".8"/>';
+  }else{
+    var x = v==='0'?3:(v==='1'?8:13);
+    s+='<rect x="2.5" y="3" width="15" height="14" rx="1" fill="none" stroke="currentColor" stroke-width="1" opacity=".35"/>';
+    s+='<line x1="'+(x+3)+'" y1="3" x2="'+(x+3)+'" y2="17" stroke="currentColor" stroke-width="1.6"/>';
+    s+='<rect x="'+x+'" y="6" width="3" height="8" rx=".6" fill="currentColor" opacity=".8"/>';
+  }
+  return s+'</svg>';
+}
+function buildAlignPane(p){
+  var h='<input type="hidden" id="'+p+'V" value="__none__"><input type="hidden" id="'+p+'H" value="__none__">';
+  h+='<div class="fs-line"><span class="fs-lb">垂直</span><span class="al-ibrow">'+
+     alIconBtn(p,'V','__none__',AL_SVG_NONE,'不改变')+
+     alIconBtn(p,'V','0',alLineSvg('V','0'),'顶端对齐')+alIconBtn(p,'V','1',alLineSvg('V','1'),'垂直居中')+alIconBtn(p,'V','3',alLineSvg('V','3'),'底端对齐')+
+     '</span></div>';
+  h+='<div class="fs-line"><span class="fs-lb">水平</span><span class="al-ibrow">'+
+     alIconBtn(p,'H','__none__',AL_SVG_NONE,'不改变')+
+     alIconBtn(p,'H','0',alLineSvg('H','0'),'左对齐')+alIconBtn(p,'H','1',alLineSvg('H','1'),'水平居中')+alIconBtn(p,'H','2',alLineSvg('H','2'),'右对齐')+
+     '</span></div>';
+  return '<div class="fs-pane" data-pane="'+p+'"'+(p===AL_SECTIONS[0]?' style="display:block"':'')+'>'+h+'</div>';
+}
+(function(){
+  var fh='',ah='';
+  for(var i=0;i<FS_SECTIONS.length;i++) fh+=buildFontPane(FS_SECTIONS[i]);
+  for(var j=0;j<AL_SECTIONS.length;j++) ah+=buildAlignPane(AL_SECTIONS[j]);
+  $('fsPanes').innerHTML=fh; $('alPanes').innerHTML=ah;
+  // 填充字体/字号下拉 + 生成色板 + 绑定点选按钮事件委托
+  for(var a=0;a<FS_SECTIONS.length;a++){
+    (function(p){
+      var fs=$(p+'FontSel'), ss=$(p+'SizeSel');
+      for(var f=0;f<FONT_LIST.length;f++){ var o=document.createElement('option');o.value=FONT_LIST[f];o.textContent=FONT_LIST[f];fs.appendChild(o); }
+      for(var s=0;s<SIZE_LIST.length;s++){ var o2=document.createElement('option');o2.value=SIZE_LIST[s][1];o2.textContent=SIZE_LIST[s][0]+' ('+SIZE_LIST[s][1]+')';ss.appendChild(o2); }
+      // 色板按钮
+      var cbox=$(p+'ColorChips');
+      for(var c=0;c<FS_CHIPS_HEX.length;c++){
+        (function(hex){
+          var cb=document.createElement('button'); cb.type='button'; cb.style.background=hex; cb.title=hex; cb.setAttribute('data-hex',hex);
+          cb.onclick=function(){ fsSetColor(p,hex); };
+          cbox.appendChild(cb);
+        })(FS_CHIPS_HEX[c]);
+      }
+      // 取色按钮 / hex 输入
+      $(p+'ColorSw').onclick=function(){
+        var inp=$(p+'ColorHex'); inp.select?inp.select():inp.focus();
+        UI.status('请在上框输入颜色值，如 #C00000','busy');
+      };
+      $(p+'ColorHex').onchange=function(){ fsSetColor(p,this.value); };
+      // 行距数值框显隐
+      $(p+'LsSel').onchange=function(){ $(p+'LsVal').style.display=([3,4,5].indexOf(parseInt(this.value,10))>=0)?'inline-block':'none'; fsSyncBtns(p); refreshUI(); };
+      ss.onchange=function(){ fsSyncBtns(p); refreshUI(); };
+      fs.onchange=function(){ refreshUI(); };
+      $(p+'LsVal').onchange=function(){ refreshUI(); };
+    })(FS_SECTIONS[a]);
+  }
+  // 字体字号按钮组事件委托（字号/颜色/加粗/行距）
+  var fbody=$('fsPanes');
+  fbody.onclick=function(e){
+    var t=e.target||e.srcElement;
+    while(t && t!==fbody && !(t.getAttribute && t.getAttribute('data-fsb'))) t=t.parentNode;
+    if(!t||t===fbody) return;
+    var p=t.getAttribute('data-sec'), mod=t.getAttribute('data-fsb'), v=t.getAttribute('data-v');
+    if(mod==='Color'){ fsSetColor(p, v==='__none__'?null:$(p+'Color').value); }
+    else { $(p+mod+'Sel').value=v; }
+    fsSyncBtns(p); refreshUI();
+  };
+  // 对齐图标按钮事件委托
+  var abody=$('alPanes');
+  abody.onclick=function(e){
+    var t=e.target||e.srcElement;
+    while(t && t!==abody && !(t.getAttribute && t.getAttribute('data-dir'))) t=t.parentNode;
+    if(!t||t===abody) return;
+    var p=t.getAttribute('data-sec'), d=t.getAttribute('data-dir');
+    $(p+d).value=t.getAttribute('data-v');
+    alSyncBtns(p); refreshUI();
+  };
+  fsSyncBtns(); alSyncBtns();
+})();
+/* 写一个区段的字色：hex=null 回到不改变 */
+function fsSetColor(p,hex){
+  var n=hex?String(hex).toUpperCase():null;
+  if(n && n.charAt(0)!=='#') n='#'+n;
+  if(n){ $(p+'Color').value=n; $(p+'ColorHex').value=n; $(p+'ColorSel').value='__custom__'; }
+  else { $(p+'ColorSel').value='__none__'; }
+  fsSyncBtns(p); refreshUI();
+}
+/* 同步字体按钮组选中态 + 色板高亮 + 取色块 */
+function fsSyncBtns(sec){
+  var secs=sec?[sec]:FS_SECTIONS;
+  for(var i=0;i<secs.length;i++){
+    var p=secs[i], map={Size:$(p+'SizeSel').value,Bold:$(p+'BoldSel').value,Color:$(p+'ColorSel').value,Ls:$(p+'LsSel').value};
+    var btns=$('fsPanes').querySelectorAll('.fs-btn[data-sec="'+p+'"]');
+    for(var b=0;b<btns.length;b++){
+      var mod=btns[b].getAttribute('data-fsb'), v=btns[b].getAttribute('data-v');
+      var cur=map[mod]||'__none__';
+      // 下拉选了按钮之外的值时，快捷按钮全灭但下拉自身显示当前值
+      btns[b].className='fs-btn'+((mod==='Color'&&v==='__none__'&&cur!=='__none__')?'':(v===cur?' on':''));
+    }
+    var isCustom=(map.Color==='__custom__'), col=$(p+'Color').value;
+    var chips=$('fsPanes').querySelectorAll('.fs-chips[data-id="'+p+'"] button');
+    if(!chips.length){ var cbox=$(p+'ColorChips'); if(cbox) chips=cbox.querySelectorAll('button'); }
+    for(var c=0;c<chips.length;c++){
+      var h=(chips[c].getAttribute('data-hex')||'').toUpperCase();
+      chips[c].className=(isCustom && h===String(col).toUpperCase())?'on':'';
+    }
+    var sw=$(p+'ColorSwI'); if(sw) sw.style.background=col||'#f2f2f2';
+  }
+}
+function alSyncBtns(sec){
+  var secs=sec?[sec]:AL_SECTIONS;
+  for(var i=0;i<secs.length;i++){
+    var p=secs[i];
+    var bs=$('alPanes').querySelectorAll('.al-ibtn[data-sec="'+p+'"]');
+    for(var b=0;b<bs.length;b++){
+      var d=bs[b].getAttribute('data-dir'), cur=$(p+d).value;
+      bs[b].className='al-ibtn'+(bs[b].getAttribute('data-v')===cur?' on':'');
+    }
+  }
+}
+
+/* ---------- 边框线条：线型列表 + 6 条线点选 + 预览 ---------- */
+/* 线型：v 为引擎 LineStyle 值；dash 为预览虚线样式；null=保持原样，0=清除 */
+var BD_STYLES=[
+  {v:null,name:'保持原样',dash:''},
+  {v:0,name:'无边框',dash:'none'},
+  {v:1,name:'单实线',dash:''},
+  {v:3,name:'短虚线',dash:'4 3'},
+  {v:2,name:'圆点线',dash:'1 2'},
+  {v:5,name:'点划线',dash:'6 2 1 2'},
+  {v:4,name:'长划线',dash:'8 3'},
+  {v:6,name:'长划点线',dash:'8 2 1 2'},
+  {v:7,name:'双实线',dash:'double'},
+  {v:8,name:'三实线',dash:'triple'},
+  {v:9,name:'上细下粗',dash:''},
+  {v:10,name:'上粗下细',dash:''},
+  {v:11,name:'细粗细三线',dash:'triple'},
+  {v:18,name:'波浪线',dash:'wave'}
+];
+var BD_EDGES={hTop:'-1',hMid:'-5',hBottom:'-3',vLeft:'-2',vMid:'-6',vRight:'-4'};
+var BD_SELECTED={hTop:true,hMid:true,hBottom:true,vLeft:true,vMid:true,vRight:true};
+var BD_CUR_STYLE=null;
+(function(){
+  var list=$('bdStyleList'), h='';
+  for(var i=0;i<BD_STYLES.length;i++){
+    var s=BD_STYLES[i];
+    var line=s.dash==='none'?'':('<line x1="1" y1="7" x2="26" y2="7" stroke="currentColor" stroke-width="1.4"'+(s.dash&&s.dash!=='double'&&s.dash!=='triple'&&s.dash!=='wave'?' stroke-dasharray="'+s.dash+'"':'')+'/>');
+    h+='<div class="styleItem'+(s.v===null?' on':'')+'" data-v="'+(s.v===null?'':s.v)+'">'+
+       '<svg width="28" height="14" viewBox="0 0 28 14" style="color:#5a6b82">'+line+'</svg>'+
+       '<span>'+s.name+'</span></div>';
+  }
+  list.innerHTML=h;
+  var items=list.querySelectorAll('.styleItem');
+  for(var j=0;j<items.length;j++){
+    (function(it){
+      it.onclick=function(){
+        for(var k=0;k<items.length;k++) items[k].className='styleItem';
+        it.className='styleItem on';
+        BD_CUR_STYLE=it.getAttribute('data-v');
+        drawBdPreview(); refreshUI();
+      };
+    })(items[j]);
+  }
+  // 6 条线点选
+  var ebs=document.querySelectorAll('.edgeBtn');
+  for(var e=0;e<ebs.length;e++){
+    (function(b){
+      b.onclick=function(){
+        var id=b.getAttribute('data-edge');
+        BD_SELECTED[id]=!BD_SELECTED[id];
+        b.className='edgeBtn'+(BD_SELECTED[id]?' on':'');
+        drawBdPreview(); refreshUI();
+      };
+    })(ebs[e]);
+  }
+  $('bdColorSel').onchange=function(){ $('bdColor').value=this.value||'#000000'; drawBdPreview(); refreshUI(); };
+  $('bdColor').onchange=function(){ $('bdColorSel').value=this.value; drawBdPreview(); refreshUI(); };
+  $('bdWidth').onchange=function(){ drawBdPreview(); refreshUI(); };
+  drawBdPreview();
+})();
+function bdColorHex(){ return $('bdColorSel').value || ''; }
+function drawBdPreview(){
+  var el=$('bdPreview'); if(!el) return;
+  var col=bdColorHex()||'#333', w=parseInt(val('bdWidth'),10)||8;
+  var sw=Math.max(0.8,Math.min(3,w/8*1.6));
+  var dash=''; var st=null;
+  for(var i=0;i<BD_STYLES.length;i++) if(String(BD_STYLES[i].v)===String(BD_CUR_STYLE)) st=BD_STYLES[i];
+  if(st && st.dash && st.dash!=='double'&&st.dash!=='triple'&&st.dash!=='wave'&&st.dash!=='none') dash=' stroke-dasharray="'+st.dash+'"';
+  var none=(BD_CUR_STYLE==='0'||BD_CUR_STYLE===null||BD_CUR_STYLE==='');
+  var mk=function(y1,y2,x1,x2){ if(none) return ''; return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+col+'" stroke-width="'+sw+'"'+dash+'/>'; };
+  var s='<svg width="100%" height="90" viewBox="0 0 120 80" preserveAspectRatio="xMidYMid meet">';
+  s+='<rect x="10" y="5" width="100" height="70" fill="none" stroke="#d6dee8" stroke-width="0.7"/>';
+  s+='<line x1="10" y1="28" x2="110" y2="28" stroke="#d6dee8" stroke-width="0.7"/>';
+  s+='<line x1="10" y1="52" x2="110" y2="52" stroke="#d6dee8" stroke-width="0.7"/>';
+  s+='<line x1="43" y1="5" x2="43" y2="75" stroke="#d6dee8" stroke-width="0.7"/>';
+  s+='<line x1="77" y1="5" x2="77" y2="75" stroke="#d6dee8" stroke-width="0.7"/>';
+  if(BD_SELECTED.hTop) s+=mk(5,5,10,110);
+  if(BD_SELECTED.hMid){ s+=mk(28,28,10,110); s+=mk(52,52,10,110); }
+  if(BD_SELECTED.hBottom) s+=mk(75,75,10,110);
+  if(BD_SELECTED.vLeft) s+=mk(5,75,10,10);
+  if(BD_SELECTED.vMid){ s+=mk(5,75,43,43); s+=mk(5,75,77,77); }
+  if(BD_SELECTED.vRight) s+=mk(5,75,110,110);
+  s+='</svg>';
+  el.innerHTML=s;
+}
+
+/* ---------- 底纹：主题色 / 六区域色块 / 取色浮层 / 预览 ---------- */
+function shTint(hex, ratio){
+  var h=String(hex||'').replace('#','');
+  if(h.length===3) h=h.charAt(0)+h.charAt(0)+h.charAt(1)+h.charAt(1)+h.charAt(2)+h.charAt(2);
+  if(h.length!==6) return hex;
+  var out='#';
+  for(var i=0;i<3;i++){
+    var v=parseInt(h.substr(i*2,2),16);
+    if(isNaN(v)) return hex;
+    v=Math.round(v+(255-v)*ratio);
+    out+=(v<16?'0':'')+v.toString(16);
+  }
+  return out.toUpperCase();
+}
+function shThemeColorFor(key, base){ return (key==='BandRow'||key==='BandCol') ? shTint(base, SH_BAND_TINT) : base; }
+function shRegionOn(){
+  var a=[];
+  for(var i=0;i<SH_KEYS.length;i++) if(chk('sh'+SH_KEYS[i])) a.push(SH_KEYS[i]);
+  return a;
+}
+function shGetColor(k){ var e=$('shc'+k); return (e&&e.value)?e.value:SH_DEF[k]; }
+function shSetColor(k, hex){
+  var e=$('shc'+k);
+  if(e) e.value=String(hex||'').toUpperCase();
+  var b=$('shsw'+k);
+  if(b) b.style.background=shGetColor(k);
+}
+function shActiveTheme(){
+  var keys=shRegionOn(); if(!keys.length) keys=SH_KEYS.slice();
+  var list=SH_CUSTOM?THEME.concat([SH_CUSTOM]):THEME;
+  for(var t=0;t<list.length;t++){
+    var base=list[t], hit=true;
+    for(var i=0;i<keys.length;i++){
+      if(String(shGetColor(keys[i])).toUpperCase()!==String(shThemeColorFor(keys[i],base)).toUpperCase()){ hit=false; break; }
+    }
+    if(hit) return base;
+  }
+  return null;
+}
+function renderThemeDots(){
+  var box=$('shTheme'); if(!box) return;
+  if(!box.firstChild){
+    var h='';
+    for(var i=0;i<THEME.length;i++) h+='<button type="button" data-hex="'+THEME[i]+'" style="background:'+THEME[i]+'" title="'+THEME[i]+'"></button>';
+    h+='<button type="button" class="sh-pick" id="shThemePick" title="自定义颜色"></button>';
+    box.innerHTML=h;
+  }
+  var pick=$('shThemePick'), act=shActiveTheme();
+  if(pick){
+    pick.className='sh-pick'+(SH_CUSTOM?' has-c':'')+(act&&SH_CUSTOM&&String(act).toUpperCase()===String(SH_CUSTOM).toUpperCase()?' on':'');
+    pick.style.background=SH_CUSTOM?SH_CUSTOM:'';
+  }
+  var bs=box.querySelectorAll('button[data-hex]');
+  for(var j=0;j<bs.length;j++){
+    var hx=String(bs[j].getAttribute('data-hex')).toUpperCase();
+    bs[j].className=(act&&String(act).toUpperCase()===hx)?'on':'';
+  }
+}
+/* 点主题色：未勾选任何区域时给六个区域全部上色；隔行/隔列自动淡色调 */
+function shApplyTheme(color){
+  if(!color) return;
+  var on=shRegionOn(), targets=on.length?on:SH_KEYS.slice();
+  for(var i=0;i<targets.length;i++) shSetColor(targets[i], shThemeColorFor(targets[i], color));
+  syncShading(); drawShPreview(); refreshUI();
+}
+function syncShading(){
+  for(var i=0;i<SH_KEYS.length;i++){
+    var k=SH_KEYS[i], b=$('shsw'+k);
+    if(b){ b.style.background=shGetColor(k); b.disabled=!chk('sh'+k); }
+  }
+  var br=$('shBrRow'); if(br) br.style.display=chk('shBandRow')?'':'none';
+  renderThemeDots();
+}
+/* 轻量取色浮层：70 色板 + hex 输入 + 系统取色器 */
+var CK_CTX=null;
+function ckNormalize(s){
+  var h=String(s||'').replace(/^\s+#?/,'').replace(/\s+$/,'');
+  if(/^[0-9a-fA-F]{3}$/.test(h)) h=h.charAt(0)+h.charAt(0)+h.charAt(1)+h.charAt(1)+h.charAt(2)+h.charAt(2);
+  return /^[0-9a-fA-F]{6}$/.test(h)?('#'+h.toUpperCase()):null;
+}
+function ckOpenPicker(anchor, value, title, onPick){
+  var pop=$('ckPop');
+  if(!pop){
+    pop=document.createElement('div'); pop.className='ck-pop'; pop.id='ckPop';
+    document.body.appendChild(pop);
+    pop.onclick=function(e){ e.stopPropagation(); };
+  }
+  CK_CTX={onPick:onPick, value:ckNormalize(value)||'#000000'};
+  var h='<div class="ck-t">'+title+'</div><div class="ck-grid">';
+  for(var i=0;i<CK_PALETTE.length;i++) h+='<button type="button" data-c="'+CK_PALETTE[i]+'" style="background:'+CK_PALETTE[i]+'" title="'+CK_PALETTE[i]+'"></button>';
+  h+='</div><div class="ck-in"><input type="text" id="ckHex" value="'+CK_CTX.value+'" maxlength="7"><input type="color" id="ckColor" value="'+CK_CTX.value+'"></div>';
+  h+='<div class="ck-ft"><button type="button" id="ckCancel">取消</button><button type="button" class="pri" id="ckOk">确定</button></div>';
+  pop.innerHTML=h;
+  var r=anchor.getBoundingClientRect();
+  pop.style.left=Math.max(6, Math.min(r.left, window.innerWidth-256))+'px';
+  pop.style.top=Math.max(6, Math.min(r.bottom+4, window.innerHeight-260))+'px';
+  pop.className='ck-pop open';
+  var that=pop;
+  function pick(hex){
+    var n=ckNormalize(hex); if(!n) return;
+    CK_CTX.value=n;
+    var bs=that.querySelectorAll('.ck-grid button');
+    for(var j=0;j<bs.length;j++) bs[j].className=(String(bs[j].getAttribute('data-c')).toUpperCase()===n)?'on':'';
+    $('ckHex').value=n; $('ckColor').value=n;
+  }
+  var bs=that.querySelectorAll('.ck-grid button');
+  for(var j=0;j<bs.length;j++) (function(b){ b.onclick=function(){ pick(b.getAttribute('data-c')); }; })(bs[j]);
+  $('ckHex').value=CK_CTX.value; $('ckColor').value=CK_CTX.value;
+  $('ckHex').onchange=function(){ pick(this.value); };
+  $('ckColor').onchange=function(){ pick(this.value); };
+  $('ckCancel').onclick=function(){ that.className='ck-pop'; };
+  $('ckOk').onclick=function(){
+    var n=ckNormalize($('ckHex').value);
+    if(n && CK_CTX.onPick) CK_CTX.onPick(n);
+    that.className='ck-pop';
+  };
+}
+(function(){
+  var box=$('shTheme');
+  box.onclick=function(e){
+    var t=e.target;
+    if(t.id==='shThemePick'){
+      ckOpenPicker(t, SH_CUSTOM||shActiveTheme()||'#4F81BD', '自定义底纹色', function(hex){
+        SH_CUSTOM=hex; shApplyTheme(hex);
+      });
+      return;
+    }
+    while(t && t!==box && !(t.getAttribute && t.getAttribute('data-hex'))) t=t.parentNode;
+    if(t && t.getAttribute && t.getAttribute('data-hex')) shApplyTheme(t.getAttribute('data-hex'));
+  };
+  renderThemeDots();
+  for(var m=0;m<SH_KEYS.length;m++){
+    (function(k){
+      var b=$('shsw'+k);
+      if(b) b.onclick=function(){
+        ckOpenPicker(b, shGetColor(k), SH_LABEL[k]+'底纹色', function(hex){ shSetColor(k,hex); drawShPreview(); refreshUI(); });
+      };
+      var cb=$('sh'+k);
+      if(cb) cb.onchange=function(){ syncShading(); drawShPreview(); refreshUI(); };
+    })(SH_KEYS[m]);
+  }
+  syncShading();
+})();
+function shadeOpt(){
+  var o={clear:chk('shClear'), bandRowStart:val('shBandStart')}, any=false;
+  for(var i=0;i<SH_KEYS.length;i++){
+    var k=SH_KEYS[i];
+    o[k]=(chk('sh'+k)?val('shc'+k):'');
+    if(o[k]) any=true;
+  }
+  o._any=any;
+  return o;
+}
+function drawShPreview(){
+  var o=shadeOpt(), rows=5, cols=8, html='<table>';
+  for(var r=1;r<=rows;r++){
+    html+='<tr>';
+    for(var c=1;c<=cols;c++){
+      var bg='#fff';
+      var hit=function(key){
+        if(key==='FirstRow') return r===1;
+        if(key==='FirstCol') return c===1;
+        if(key==='LastRow') return r===rows;
+        if(key==='LastCol') return c===cols;
+        if(key==='BandRow'){ var st=parseInt(o.bandRowStart,10)||2; return r>=st&&(r-st)%2===0; }
+        if(key==='BandCol') return c>=2&&c%2===0;
+        return false;
+      };
+      var order=['BandCol','BandRow','LastCol','LastRow','FirstCol','FirstRow'];
+      for(var q=0;q<order.length;q++){ var key=order[q]; if(o[key]&&hit(key)) bg=o[key]; }
+      var lb = (r===1&&c===1)?'首':(c===1?'列':(r===1?'首':'·'));
+      html+='<td style="background:'+bg+'">'+lb+'</td>';
+    }
+    html+='</tr>';
+  }
+  $('shPreview').innerHTML=html+'</table>';
+}
+
+/* ---------- 卡片折叠 / 分段切换 ---------- */
+(function(){
+  var cards=document.querySelectorAll('.card-hd');
+  for(var i=0;i<cards.length;i++){
+    (function(hd){ hd.onclick=function(){ var c=hd.parentNode; c.className=c.className.indexOf(' open')>=0?c.className.replace(' open',''):c.className+' open'; }; })(cards[i]);
+  }
+  bindSeg('fsSeg',function(b){
+    var sec=b.getAttribute('data-sec'), ps=$('fsPanes').querySelectorAll('.fs-pane');
+    for(var i=0;i<ps.length;i++) ps[i].style.display=(ps[i].getAttribute('data-pane')===sec)?'block':'none';
+  });
+  bindSeg('alSeg',function(b){
+    var sec=b.getAttribute('data-sec'), ps=$('alPanes').querySelectorAll('.fs-pane');
+    for(var i=0;i<ps.length;i++) ps[i].style.display=(ps[i].getAttribute('data-pane')===sec)?'block':'none';
+  });
+  bindSeg('scopeSeg');
+  bindSeg('modeSeg',function(b){
+    var m=segValue('modeSeg');
+    $('paneNormal').style.display=(m==='style')?'none':'block';
+    $('paneStyle').style.display=(m==='style')?'block':'none';
+    $('legend').style.display=(m==='style')?'none':'block';
+  });
+  // 对齐按钮
+  var ab=$('alignRow').querySelectorAll('button');
+  for(var j=0;j<ab.length;j++){
+    (function(b){ b.onclick=function(){ for(var k=0;k<ab.length;k++)ab[k].className='';b.className='on';$('alignSel').value=b.getAttribute('data-v');refreshUI(); }; })(ab[j]);
+  }
+  // 宽度按钮
+  var wb=$('widthSeg').querySelectorAll('button');
+  for(var w=0;w<wb.length;w++){
+    (function(b){ b.onclick=function(){ for(var k=0;k<wb.length;k++)wb[k].className='';b.className='on';$('widthSel').value=b.getAttribute('data-v');refreshUI(); }; })(wb[w]);
+  }
+  // 首行高度步进
+  function step(d){ var e=$('firstRowPad'); var v=parseFloat(e.value); if(isNaN(v))v=0; v=Math.max(0,Math.round((v+d)*100)/100); e.value=String(v); refreshUI(); }
+  $('frpDown').onclick=function(){step(-0.01);}; $('frpUp').onclick=function(){step(0.01);};
+  // 仅处理嵌套 → 表格宽度切换为「外表宽度」
+  $('chkNested').onchange=function(){ $('widthSeg').style.display=this.checked?'none':'inline-flex'; $('outerWrap').style.display=this.checked?'inline-flex':'none'; $('widthSel').value=this.checked?'outer':(segValue('widthSeg')||'window'); refreshUI(); };
+  // 隔行起始行显隐
+  $('shBandRow').onchange=function(){ $('shBrRow').style.display=this.checked?'flex':'none'; refreshUI(); };
+})();
+
+/* ---------- 读取样式 ---------- */
+function refreshStyles(){
+  var list=[];
+  try{
+    var doc=wps.WpsApplication().ActiveDocument, sts=doc.Styles;
+    for(var i=1;i<=sts.Count;i++){
+      try{
+        var st=sts.Item(i), tp=0; try{tp=st.Type;}catch(e){}
+        if(tp===2||tp===3||tp===4) continue;
+        var nm=String(st.NameLocal||st.Name||'');
+        if(nm && list.indexOf(nm)<0) list.push(nm);
+      }catch(e2){}
+    }
+  }catch(e3){}
+  var sel=$('styleSelect'); sel.innerHTML='';
+  if(!list.length){ var o=document.createElement('option');o.value='';o.textContent='（未读取到样式）';sel.appendChild(o); UI.status('未读取到样式，请先在 WPS 中建好样式。','err'); return; }
+  var o0=document.createElement('option');o0.value='';o0.textContent='请选择样式';sel.appendChild(o0);
+  for(var j=0;j<list.length;j++){ var op=document.createElement('option');op.value=list[j];op.textContent=list[j];sel.appendChild(op); }
+  UI.status('已读取 '+list.length+' 个样式。','ok');
+}
+$('btnRefreshStyles').onclick=refreshStyles;
+
+/* ---------- 配置收集 ---------- */
+function readFontSec(p){
+  var o={font:null,size:null,color:null,bold:null,italic:null,lsRule:null,lsVal:null};
+  var f=val(p+'FontSel'); if(f && f!=='__none__') o.font=f;
+  var s=val(p+'SizeSel'); if(s && s!=='__none__'){ var sv=parseFloat(s); if(!isNaN(sv)&&sv>0)o.size=sv; }
+  var c=val(p+'ColorSel'); if(c && c!=='__none__'){
+    o.color = (c==='__custom__') ? val(p+'Color') : c;
+  }
+  var b=val(p+'BoldSel'); if(b && b!=='__none__') o.bold=(b==='1')?1:0;
+  var l=val(p+'LsSel'); if(l && l!=='__none__'){
+    o.lsRule=parseInt(l,10);
+    var lv=parseFloat(val(p+'LsVal')); o.lsVal=(!isNaN(lv)&&lv>0)?lv:((o.lsRule===5)?1:12);
+  }
+  if(!o.font&&o.size===null&&!o.color&&o.bold===null&&o.lsRule===null) return null;
+  return o;
+}
+function readAlignSec(p){
+  var o={h:null,v:null}, h=val(p+'H'), v=val(p+'V');
+  if(h && h!=='__none__') o.h=parseInt(h,10);
+  if(v && v!=='__none__') o.v=parseInt(v,10);
+  if(o.h===null&&o.v===null) return null;
+  return o;
+}
+function collectPlan(){
+  var scope=segValue('scopeSeg')||'all', mode=segValue('modeSeg')||'normal';
+  var nested=chk('chkNested');
+  var plan={scope:scope, nestedOnly:nested, mode:mode};
+  if(mode==='style'){
+    var st=val('styleSelect');
+    if(!st){ UI.status('请先选择要套用的样式（可点「刷新样式」）。','err'); return null; }
+    plan.style=st;
+    return plan;
+  }
+  var names=[];
+  // 字体
+  var cf={row1:readFontSec('fsR1'),col1:readFontSec('fsC1'),other:readFontSec('fsO')};
+  if(cf.row1||cf.col1||cf.other){ plan.cellFont=cf; names.push('字体字号'); }
+  // 对齐
+  var ca={row1:readAlignSec('alR1'),col1:readAlignSec('alC1'),other:readAlignSec('alO')};
+  if(ca.row1||ca.col1||ca.other){ plan.cellAlign=ca; names.push('单元格对齐'); }
+  // 边框（线型列表 + 6 条线点选 + 颜色/粗细）
+  var bst=(BD_CUR_STYLE===null?'':String(BD_CUR_STYLE)), bw=val('bdWidth'), bcol=bdColorHex();
+  var edges=[];
+  for(var ei in BD_EDGES) if(BD_SELECTED[ei]) edges.push(parseInt(BD_EDGES[ei],10));
+  if(bst!==''||bw||bcol){ plan.borders={style:bst,width:bw,color:bcol,edges:edges}; names.push('边框线条'); }
+  // 底纹
+  var sh=shadeOpt();
+  if(sh.clear||sh._any){ delete sh._any; plan.shading=sh; names.push('底纹颜色'); }
+  // 表格属性
+  var p={align:null,widthMode:null,widthPt:'',cellMargin:null,autoFit:null,cancelHeight:false,allowBreak:false,textWrapNone:false};
+  var pn=[];
+  if(chk('chkAlign')){ p.align=parseInt(val('alignSel'),10); pn.push('对齐'); }
+  if(chk('chkTableWidth')){
+    var wm=nested?'outer':(val('widthSel')||'window');
+    p.widthMode=wm;
+    if(wm==='outer'){ var oc=parseFloat(val('widthOuter')); p.widthPt=(!isNaN(oc)&&oc>0)?(oc*28.35):''; }
+    pn.push('宽度');
+  }
+  if(chk('chkCellMargin')){
+    p.cellMargin={top:val('marginTop'),bottom:val('marginBottom'),left:val('marginLeft'),right:val('marginRight')}; pn.push('边距');
+  }
+  if(chk('chkAutoFit')){ p.autoFit='off'; pn.push('固定列宽'); }
+  if(chk('chkCancelHeight')){ p.cancelHeight=true; pn.push('取消固定行高'); }
+  if(chk('chkAllowBreak')){ p.allowBreak=true; pn.push('跨页断行'); }
+  if(chk('chkTextWrapNone')){ p.textWrapNone=true; pn.push('环绕无'); }
+  if(pn.length){ plan.props=p; names.push('表格属性（'+pn.join('、')+'）'); }
+  // 首行高度
+  var fr=val('firstRowPad');
+  if(fr!==''){
+    var cm=parseFloat(fr);
+    if(isNaN(cm)||cm<0){ UI.status('首行高度请填有效数字（cm），留空则不处理。','err'); return null; }
+    plan.firstRow={mode:'pad',value:cm*28.35}; names.push('首行高度');
+  }
+  // 内容清理
+  var keys=[];
+  if(chk('chkCleanBlank')) keys.push('1');
+  if(chk('chkCleanSpaces')) keys.push('2');
+  if(chk('chkCleanIndent')) keys.push('3');
+  if(keys.length){ plan.clean=keys; names.push('内容清理'); }
+  if(!names.length){ UI.status('请至少开启一个功能（点开卡片勾选或设置）。','err'); return null; }
+  plan._names=names;
+  return plan;
+}
+
+/* ---------- 摘要 / 徽标 ---------- */
+function refreshUI(){
+  var mode=segValue('modeSeg')||'normal';
+  var names=[];
+  if(mode==='style'){
+    if(val('styleSelect')) names.push('整体套用样式：'+val('styleSelect'));
+    var cards=document.querySelectorAll('#paneNormal .card');
+    for(var q=0;q<cards.length;q++){
+      var tg=cards[q].querySelectorAll('.card-tag')[0];
+      if(tg) tg.className='card-tag';
+    }
+  }else{
+    // 字体/对齐区段绿点
+    var fsecs=[['fsSeg',FS_SECTIONS,readFontSec],['alSeg',AL_SECTIONS,readAlignSec]];
+    for(var z=0;z<fsecs.length;z++){
+      var seg=$(fsecs[z][0]).querySelectorAll('.seg-btn');
+      for(var a=0;a<seg.length;a++){
+        var sec=seg[a].getAttribute('data-sec');
+        var on=!!fsecs[z][2](sec);
+        seg[a].className='seg-btn'+(seg[a].className.indexOf(' active')>=0?' active':'')+(on?' has':'');
+      }
+    }
+    // 卡片标签
+    var map={'字体与字号':FS_SECTIONS.some(readFontSec),'单元格对齐':AL_SECTIONS.some(readAlignSec),
+      '边框线条':!!((BD_CUR_STYLE!==null&&BD_CUR_STYLE!=='')||val('bdWidth')||bdColorHex()),
+      '底纹颜色':!!(chk('shClear')||shadeOpt()._any),
+      '表格属性':!!(chk('chkAlign')||chk('chkTableWidth')||chk('chkCellMargin')||chk('chkAutoFit')||chk('chkCancelHeight')||chk('chkAllowBreak')||chk('chkTextWrapNone')),
+      '首行高度':val('firstRowPad')!=='','内容清理':!!(chk('chkCleanBlank')||chk('chkCleanSpaces')||chk('chkCleanIndent'))};
+    var cs=document.querySelectorAll('.card');
+    for(var c=0;c<cs.length;c++){
+      var nm=cs[c].getAttribute('data-name'), tag=cs[c].querySelectorAll('.card-tag')[0];
+      if(tag) tag.className='card-tag'+(map[nm]?' on':'');
+    }
+    var p=collectPlan();
+    names=p?p._names:[];
+  }
+  $('sum').innerHTML=names.length?('已启用 <b>'+names.length+'</b> 项：'+names.join('、')):'尚未启用任何功能';
+  if(!names.length) UI.clearStatus();
+}
+
+/* ---------- 执行 / 重置 ---------- */
+$('btnRun').onclick=function(){
+  if(RUNNING) return;
+  var plan=collectPlan();
+  if(!plan) return;
+  delete plan._names;
+  RUNNING=true; $('btnRun').disabled=true; $('btnReset').disabled=true;
+  UI.clearStatus();
+  TableProcess.runPlan(plan,function(n,total){
+    RUNNING=false;
+    if($('btnRun')) $('btnRun').disabled=false;
+    if($('btnReset')) $('btnReset').disabled=false;
+  });
+};
+
+$('btnReset').onclick=function(){
+  var cbs=document.querySelectorAll('#paneNormal input[type=checkbox]');
+  for(var i=0;i<cbs.length;i++) cbs[i].checked=false;
+  var defs={alignSel:'1',widthSel:'window',firstRowPad:'',widthOuter:'8',shBandStart:'',marginTop:'0',marginBottom:'0',marginLeft:'0.19',marginRight:'0.19'};
+  for(var id in defs) if($(id)) $(id).value=defs[id];
+  // 底纹重置：六区域恢复默认色 + 清空自定义主题色 + 重绘
+  SH_CUSTOM='';
+  for(var sk=0;sk<SH_KEYS.length;sk++) shSetColor(SH_KEYS[sk], SH_DEF[SH_KEYS[sk]]);
+  syncShading(); drawShPreview();
+  // 分段模块恢复不改变（按钮组 + 隐藏值仓库）
+  for(var f=0;f<FS_SECTIONS.length;f++){
+    var p=FS_SECTIONS[f];
+    $(p+'FontSel').value='__none__'; $(p+'SizeSel').value='__none__';
+    $(p+'ColorSel').value='__none__'; $(p+'Color').value='#000000'; $(p+'ColorHex').value='#000000';
+    $(p+'BoldSel').value='__none__'; $(p+'LsSel').value='__none__'; $(p+'LsVal').value='1'; $(p+'LsVal').style.display='none';
+  }
+  fsSyncBtns();
+  for(var a=0;a<AL_SECTIONS.length;a++){ $(AL_SECTIONS[a]+'H').value='__none__'; $(AL_SECTIONS[a]+'V').value='__none__'; }
+  alSyncBtns();
+  // 边框线条重置：线型回保持原样、6 条线全选、颜色/粗细保持原样
+  BD_CUR_STYLE=null; var blist=$('bdStyleList').querySelectorAll('.styleItem');
+  for(var bi=0;bi<blist.length;bi++) blist[bi].className='styleItem'+(blist[bi].getAttribute('data-v')===''?' on':'');
+  for(var ek in BD_EDGES) BD_SELECTED[ek]=true;
+  var eb=$('bdPreview').parentNode.querySelectorAll('.edgeBtn');
+  for(var ej=0;ej<eb.length;ej++) eb[ej].className='edgeBtn on';
+  $('bdWidth').value=''; $('bdColorSel').value=''; $('bdColor').value='#000000';
+  drawBdPreview();
+  $('alignRow').querySelectorAll('button')[0].className=''; $('alignRow').querySelectorAll('button')[1].className='on'; $('alignRow').querySelectorAll('button')[2].className='';
+  $('widthSeg').querySelectorAll('button')[0].className='on'; $('widthSeg').querySelectorAll('button')[1].className='';
+  $('widthSeg').style.display='inline-flex'; $('outerWrap').style.display='none';
+  $('shBrRow').style.display='none';
+  $('styleSelect').value='';
+  UI.clearStatus(); drawShPreview(); refreshUI();
+};
+
+/* ---------- 初始化 ---------- */
+document.addEventListener('DOMContentLoaded',function(){
+  drawShPreview(); refreshUI();
+});
+</script>
+</body>
+</html>

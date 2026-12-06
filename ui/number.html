@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script src="errbar.js"></script>
+<meta charset="UTF-8">
+<title>序号处理</title>
+<link rel="stylesheet" href="common.css">
+<script src="../js/utils.js"></script>
+<script src="../js/NumberProcess.js"></script>
+<script src="common.js"></script>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:"Microsoft YaHei",sans-serif;font-size:13px;color:#333;background:#eef1f5;display:flex;flex-direction:column;overflow:hidden}
+.top{flex:none;height:46px;display:flex;align-items:center;gap:9px;padding:0 14px;background:#fff;border-bottom:1px solid #e3e8ef}
+.top .logo{width:24px;height:24px;border-radius:7px;flex:none;color:#fff;background:linear-gradient(135deg,#3b7be0,#1f4e9c);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:bold}
+.top h1{margin:0;font-size:14px;font-weight:600;color:#20242b}
+.top .ready{margin-left:auto;font-size:11px;color:#8a94a6}
+.scroll-area{flex:1 1 auto;overflow-y:auto;min-height:0;padding:10px}
+.card{background:#fff;border:1px solid #e3e8ef;border-radius:9px;margin-bottom:7px;overflow:hidden}
+.card:last-child{margin-bottom:0}
+.card-hd{display:flex;align-items:center;gap:9px;padding:9px 11px}
+.card-ic{width:26px;height:26px;border-radius:7px;flex:none;display:flex;align-items:center;justify-content:center;background:#e8f0fb;color:#1f4e9c;font-size:13px;font-weight:bold}
+.card-tx{flex:1 1 auto;min-width:0}
+.card-nm{display:block;font-size:13px;font-weight:bold;color:#2b3a4f;line-height:1.3}
+.card-sb{display:block;font-size:11px;color:#7b8798;line-height:1.35;margin-top:1px}
+.card-bd{padding:9px 11px 10px;border-top:1px solid #eef1f5}
+.card-run{display:block;width:100%;border:none;border-radius:6px;padding:8px;font-size:13px;font-weight:bold;background:#1f4e9c;color:#fff;cursor:pointer;font-family:inherit}
+.card-run:hover{background:#163c78}
+.card-run:disabled{background:#9fb2cf;cursor:default}
+.cfg + .card-run,.rw + .card-run{margin-top:10px}
+.cfg{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cfg + .cfg{margin-top:8px}
+.seg{display:inline-flex;gap:2px;background:#e4e9f1;border-radius:7px;padding:2px;flex:none}
+.seg-btn{border:none;background:transparent;padding:4px 12px;font-size:12px;color:#5a6b82;border-radius:5px;cursor:pointer;font-family:inherit;white-space:nowrap}
+.seg-btn.active{background:#fff;color:#1f4e9c;font-weight:bold;box-shadow:0 1px 3px rgba(31,78,156,.18)}
+.ck-line{display:flex;align-items:center;gap:6px;font-size:12px;color:#5a6b82;cursor:pointer}
+.ck-line input{margin:0;flex:none}
+.rw{display:flex;align-items:center;gap:6px;font-size:12px;color:#5a6b82}
+.rw + .rw{margin-top:8px}
+.lb{flex:none;color:#7b8798;font-size:12px}
+input[type=text],input[type=number]{border:1px solid #c9d2de;border-radius:4px;padding:4px 5px;font-size:12px;background:#fff;color:#333;font-family:inherit}
+input[type=text]:focus,input[type=number]:focus{outline:none;border-color:#1f4e9c}
+input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.pin-bottom{flex:none;background:#fff;border-top:1px solid #e3e8ef;padding:7px 10px}
+#status{display:none;font-size:11px;line-height:1.5;padding:4px 6px;border-radius:4px}
+#status.ok{display:block;background:#e8f7ee;color:#2e7d32}
+#status.err{display:block;background:#fdecea;color:#b53b34}
+#status.busy{display:block;background:#e8f0fb;color:#1f4e9c}
+.bar{height:4px;background:#e4e9f1;border-radius:2px;overflow:hidden;display:none;margin-bottom:5px}
+.bar i{display:block;height:100%;background:#1f4e9c;width:0}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <span class="logo">序</span>
+  <h1>序号处理</h1>
+  <span class="ready">同学，早点下班！</span>
+</header>
+
+<div class="scroll-area">
+
+  <div class="card">
+    <div class="card-hd">
+      <span class="card-ic">#</span>
+      <span class="card-tx"><span class="card-nm">批量添加段落编号</span><span class="card-sb">为选中范围的段落依次编号（支持表格内容）</span></span>
+    </div>
+    <div class="card-bd">
+      <div class="rw">
+        <span class="lb">前缀</span><input type="text" id="np-prefix" value="（" style="width:38px">
+        <span class="lb">起始</span><input type="number" id="np-start" value="1" min="1" max="9999" style="width:46px">
+        <span class="lb">后缀</span><input type="text" id="np-suffix" value="）" style="width:38px">
+      </div>
+      <div class="rw">
+        <span class="lb">编号样式</span>
+        <div class="seg" id="np-type">
+          <button type="button" class="seg-btn active" data-v="arabic">1, 2, 3</button>
+          <button type="button" class="seg-btn" data-v="chinese">一, 二, 三</button>
+        </div>
+      </div>
+      <button type="button" class="card-run" id="btnAddPara">执行</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hd">
+      <span class="card-ic">列</span>
+      <span class="card-tx"><span class="card-nm">批量添加标题编号</span><span class="card-sb">按大纲级别给标题加章节号（一、/1.1）</span></span>
+    </div>
+    <div class="card-bd">
+      <button type="button" class="card-run" id="btnHeadNum">打开设置</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hd">
+      <span class="card-ic">清</span>
+      <span class="card-tx"><span class="card-nm">清除标题序号</span><span class="card-sb">只处理标题与大纲段落</span></span>
+    </div>
+    <div class="card-bd">
+      <div class="cfg">
+        <div class="seg" id="ch-scope">
+          <button type="button" class="seg-btn active" data-v="all">全文</button>
+          <button type="button" class="seg-btn" data-v="sel">选中内容</button>
+        </div>
+      </div>
+      <button type="button" class="card-run" id="btnClearHeading">执行</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hd">
+      <span class="card-ic">文</span>
+      <span class="card-tx"><span class="card-nm">清除正文序号</span><span class="card-sb">清除“正文”段落的编号</span></span>
+    </div>
+    <div class="card-bd">
+      <div class="cfg">
+        <div class="seg" id="cb-scope">
+          <button type="button" class="seg-btn" data-v="all">全文</button>
+          <button type="button" class="seg-btn active" data-v="sel">选中内容</button>
+        </div>
+        <label class="ck-line"><input type="checkbox" id="cb-skip" checked> 跳过表格</label>
+      </div>
+      <button type="button" class="card-run" id="btnClearBody">执行</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hd">
+      <span class="card-ic">转</span>
+      <span class="card-tx"><span class="card-nm">自动序号转手动</span><span class="card-sb">自动编号变为固定文字</span></span>
+    </div>
+    <div class="card-bd">
+      <div class="cfg">
+        <div class="seg" id="am-scope">
+          <button type="button" class="seg-btn active" data-v="all">全文</button>
+          <button type="button" class="seg-btn" data-v="sel">选中内容</button>
+        </div>
+      </div>
+      <button type="button" class="card-run" id="btnAutoManual">执行</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hd">
+      <span class="card-ic">表</span>
+      <span class="card-tx"><span class="card-nm">表格加序号</span><span class="card-sb">选中单元格依次填入 1、2、3…</span></span>
+    </div>
+    <div class="card-bd">
+      <div class="rw">
+        <span class="lb">起始</span><input type="number" id="tn-start" value="1" min="0" max="99999" style="width:56px">
+      </div>
+      <button type="button" class="card-run" id="btnTableNum">执行</button>
+    </div>
+  </div>
+
+</div>
+
+<div class="pin-bottom">
+  <div class="bar" id="bar"><i id="barFill"></i></div>
+  <div id="status"></div>
+</div>
+
+<script>
+function segValue(id){
+  var box=document.getElementById(id);
+  if(!box) return '';
+  var b=box.querySelector('.seg-btn.active');
+  return b ? (b.getAttribute('data-v')||'') : '';
+}
+function initSeg(id){
+  var box=document.getElementById(id);
+  if(!box) return;
+  var btns=box.querySelectorAll('.seg-btn');
+  for(var i=0;i<btns.length;i++){
+    (function(btn){
+      btn.onclick=function(){
+        for(var j=0;j<btns.length;j++) btns[j].className='seg-btn'+(btns[j]===btn?' active':'');
+        UI.clearStatus();
+      };
+    })(btns[i]);
+  }
+}
+function doAddPara(){
+  NumberProcess.addParaSmart({
+    prefix:document.getElementById('np-prefix').value,
+    suffix:document.getElementById('np-suffix').value,
+    start:document.getElementById('np-start').value,
+    chinese:(segValue('np-type')==='chinese')
+  });
+}
+function doClearHeading(){ NumberProcess.clearHeading({scope:segValue('ch-scope')}); }
+function doClearBody(){ NumberProcess.clearBody({scope:segValue('cb-scope'),skipTable:document.getElementById('cb-skip').checked}); }
+function doAutoManual(){ NumberProcess.autoToManual({scope:segValue('am-scope')}); }
+function doTableNum(){
+  var el=document.getElementById('tn-start');
+  var start=el?parseInt(el.value,10):1;
+  if(isNaN(start)||!isFinite(start)||start<0) start=1;
+  UI.once(function(){ return NumberProcess.tableAdd({start:start}); },'表格加序号');
+}
+
+initSeg('np-type');
+initSeg('ch-scope');
+initSeg('cb-scope');
+initSeg('am-scope');
+document.getElementById('btnAddPara').onclick=doAddPara;
+document.getElementById('btnHeadNum').onclick=function(){ window.location.href='headingNumber.html'; };
+document.getElementById('btnClearHeading').onclick=doClearHeading;
+document.getElementById('btnClearBody').onclick=doClearBody;
+document.getElementById('btnAutoManual').onclick=doAutoManual;
+document.getElementById('btnTableNum').onclick=doTableNum;
+</script>
+</body>
+</html>

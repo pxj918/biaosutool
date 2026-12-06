@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script src="errbar.js"></script>
+<meta charset="UTF-8">
+<title>图表处理</title>
+<link rel="stylesheet" href="shell.css">
+<script src="../js/utils.js"></script>
+<script src="../js/ChartProcess.js"></script>
+<script src="common.js"></script>
+<script src="shell.js"></script>
+<style>
+/* 收费版卡片头：蓝色纯文字标题 + 下方虚线（隐藏图标/副标题） */
+.chart-card .card-hd{padding:10px 12px 9px;border-bottom:1px dashed #d5dde8}
+.chart-card .card-nm{color:#1f4e9c;font-size:13px;font-weight:bold}
+.chart-card .card-ic,.chart-card .card-sb{display:none}
+.chart-card .card-bd{padding:10px 12px}
+.dash{height:1px;border-top:1px dashed #d5dde8;margin:10px 0}
+.note-tx{color:#7b8798;font-size:11px;line-height:1.7}
+.note-tx .dot{color:#1f4e9c}
+#status.warn{display:block;background:#fff8e6;color:#8a6d1f}
+.demo-svg{display:flex;align-items:center;gap:7px;margin:10px 0}
+.demo-svg .demo-side{flex:1 1 0;min-width:0}
+.demo-svg svg{width:100%;height:auto;display:block;background:#fff}
+/* 处理前 → 处理后 示意 */
+.demo{display:flex;align-items:center;gap:7px;margin:10px 0}
+.demo-side{flex:1 1 0;min-width:0}
+.demo-lb{text-align:center;font-size:11px;color:#7b8798;margin-bottom:4px}
+.demo-arrow{flex:none;color:#1f4e9c;font-size:17px;padding:0 2px}
+.demo-tbl{display:grid;grid-template-columns:1fr 1fr;border:1px solid #aebdd2;background:#fff}
+.demo-tbl i{display:flex;align-items:center;justify-content:center;height:36px;border-right:1px solid #d5dde8;border-bottom:1px solid #d5dde8;font-style:normal;font-size:11px;color:#7b8798;background:#fff}
+.demo-tbl i:nth-child(2n){border-right:none}
+.demo-tbl i:nth-last-child(-n+2){border-bottom:none}
+.radio-line{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.radio-line label{display:flex;align-items:center;gap:6px;font-size:12px;color:#3b4c63;cursor:pointer}
+.radio-line input{margin:0;accent-color:#1f4e9c}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <span class="logo">表</span><h1>图表处理</h1><span class="ready">同学，早点下班！</span>
+</header>
+
+<div class="pin-top">
+  <div class="tip">插入多行多列表格 · 图片铺满单元格 · 图片统一尺寸 · 表格合一</div>
+  <div class="warn">⚠ 处理前请先另存备份；处理中请勿滚动或编辑文档。</div>
+</div>
+
+<div class="scroll-area">
+
+  <!-- 插入多行多列表格 -->
+  <div class="card chart-card">
+    <div class="card-hd">
+      <span class="card-ic">＋</span>
+      <span class="card-tx"><span class="card-nm">插入多行多列表格</span><span class="card-sb">在光标所在单元格插入指定行列数的空白表格</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <div class="rw"><span class="lb">行数</span>
+        <span class="stepper"><button type="button" data-for="gr-rows" data-step="-1">−</button><input type="number" id="gr-rows" value="3" min="1"><button type="button" data-for="gr-rows" data-step="1">＋</button></span>
+        <span class="lb" style="margin-left:10px">列数</span>
+        <span class="stepper"><button type="button" data-for="gr-cols" data-step="-1">−</button><input type="number" id="gr-cols" value="3" min="1"><button type="button" data-for="gr-cols" data-step="1">＋</button></span>
+      </div>
+      <div class="rw" style="margin-top:9px"><label class="ck-line"><input type="checkbox" id="gr-shade"> 跨行添加底纹</label></div>
+      <div class="rw" style="margin-top:8px"><span class="lb">底纹色</span>
+        <span class="color-pick">
+          <button type="button" class="swatch-btn" data-for="gr-color"><i style="background:#D9E2F3"></i></button>
+          <input type="color" id="gr-color" value="#D9E2F3" style="position:absolute;opacity:0;width:0;height:0;padding:0;border:0">
+          <span class="hex">#D9E2F3</span><span class="swatches" id="sw-gr-color"></span>
+        </span>
+      </div>
+      <p class="note-tx" style="margin:10px 0 0">光标在表格单元格内 → 就地插入</p>
+      <div class="dash"></div>
+      <button type="button" class="card-run" onclick="doGrid()">插入空白行</button>
+    </div>
+  </div>
+
+  <!-- 图片铺满单元格 -->
+  <div class="card chart-card">
+    <div class="card-hd">
+      <span class="card-ic">铺</span>
+      <span class="card-tx"><span class="card-nm">图片铺满单元格</span><span class="card-sb">把图片缩放为所在单元格尺寸并铺满</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <div class="radio-line">
+        <label><input type="radio" name="fiScope" value="sel" checked> 处理选中部分</label>
+        <label><input type="radio" name="fiScope" value="all"> 处理所有表格</label>
+      </div>
+      <div class="demo">
+        <div class="demo-side"><div class="demo-lb">处理前</div><div class="demo-tbl" id="demoFillBefore"></div></div>
+        <div class="demo-arrow">→</div>
+        <div class="demo-side"><div class="demo-lb">处理后</div><div class="demo-tbl" id="demoFillAfter"></div></div>
+      </div>
+      <p class="note-tx"><span class="dot">·</span> 图文同格的单图不处理，仅支持嵌入型图片</p>
+      <div class="dash"></div>
+      <button type="button" class="card-run" onclick="doFill()">开始执行</button>
+    </div>
+  </div>
+
+  <!-- 图片统一尺寸 -->
+  <div class="card chart-card">
+    <div class="card-hd">
+      <span class="card-ic">尺</span>
+      <span class="card-tx"><span class="card-nm">图片统一尺寸</span><span class="card-sb">以选区中的基准图为准统一所有图片大小</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <p class="note-tx" style="margin:0">先手动调整表格中第一张图片大小，后选中要处理的区域执行，行或列中的图片都会调整至第一张图片大小。</p>
+      <div class="demo">
+        <div class="demo-side"><div class="demo-lb">处理前</div><div class="demo-tbl" id="demoSizeBefore"></div></div>
+        <div class="demo-arrow">→</div>
+        <div class="demo-side"><div class="demo-lb">处理后</div><div class="demo-tbl" id="demoSizeAfter"></div></div>
+      </div>
+      <div class="dash"></div>
+      <button type="button" class="card-run" onclick="UI.once(function(){return ChartProcess.unifySize();},'图片统一尺寸')">开始处理</button>
+    </div>
+  </div>
+
+  <!-- 表格合一 -->
+  <div class="card chart-card">
+    <div class="card-hd">
+      <span class="card-ic">合</span>
+      <span class="card-tx"><span class="card-nm">表格合一</span><span class="card-sb">把选中的表中表并入外层表格</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <p class="note-tx" style="margin:0">请选中表格中的表格（表中表）本身：选中它，或把光标放进它里面。只处理你选中的这一张，外层表格和其他表格都不动。</p>
+      <div class="demo-svg">
+        <div class="demo-side"><div class="demo-lb">处理前</div><div id="demoMergeBefore"></div></div>
+        <div class="demo-arrow">→</div>
+        <div class="demo-side"><div class="demo-lb">处理后</div><div id="demoMergeAfter"></div></div>
+      </div>
+      <div class="dash"></div>
+      <button type="button" class="card-run" onclick="doMerge()">开始处理</button>
+    </div>
+  </div>
+
+</div>
+
+<div class="pin-bottom">
+  <div id="bar" class="bar"><i id="barFill"></i></div>
+  <div id="status"></div>
+</div>
+
+<script>
+/* 色板 */
+document.getElementById('sw-gr-color').innerHTML = UI.chipsHTML('gr-color');
+
+/* 示意图：图片占位 SVG（收费版同款灰色山形图标） */
+function picSvg(sz) {
+  return '<svg viewBox="0 0 24 24" width="' + sz + '" height="' + sz + '" style="vertical-align:middle">'
+    + '<rect x="1.5" y="3.5" width="21" height="17" rx="1.5" fill="#dfe8f5" stroke="#93a9c6"/>'
+    + '<circle cx="8" cy="9" r="2.2" fill="#93a9c6"/>'
+    + '<path d="M3 18 L9 12 L13 15.5 L17 11 L21 17 Z" fill="#93a9c6"/></svg>';
+}
+/* 表格合一示意图：处理前 = 1 列 3 行（中间嵌 2×2 内表）；处理后 = 2 列 4 行（首尾跨列） */
+function mergeSvg(after) {
+  var L = '#aebdd2', T = '#7b8798';
+  function tx(x, y) {
+    return '<text x="' + x + '" y="' + y + '" text-anchor="middle" font-size="10" fill="' + T + '">文字</text>';
+  }
+  var s = '<svg viewBox="0 0 150 118">';
+  s += '<rect x="1" y="1" width="148" height="116" fill="#fff" stroke="' + L + '"/>';
+  if (!after) {
+    s += '<line x1="1" y1="29" x2="149" y2="29" stroke="' + L + '"/>';
+    s += '<line x1="1" y1="89" x2="149" y2="89" stroke="' + L + '"/>';
+    s += '<rect x="18" y="33" width="114" height="52" fill="#fff" stroke="' + L + '"/>';
+    s += '<line x1="75" y1="33" x2="75" y2="85" stroke="' + L + '"/>';
+    s += '<line x1="18" y1="59" x2="132" y2="59" stroke="' + L + '"/>';
+    s += tx(75, 19) + tx(46, 51) + tx(103, 51) + tx(46, 77) + tx(103, 77) + tx(75, 106);
+  } else {
+    s += '<line x1="1" y1="29" x2="149" y2="29" stroke="' + L + '"/>';
+    s += '<line x1="1" y1="59" x2="149" y2="59" stroke="' + L + '"/>';
+    s += '<line x1="1" y1="89" x2="149" y2="89" stroke="' + L + '"/>';
+    s += '<line x1="75" y1="29" x2="75" y2="89" stroke="' + L + '"/>';
+    s += tx(75, 19) + tx(38, 48) + tx(112, 48) + tx(38, 78) + tx(112, 78) + tx(75, 106);
+  }
+  return s + '</svg>';
+}
+function drawDemos() {
+  var bf = document.getElementById('demoFillBefore'), af = document.getElementById('demoFillAfter');
+  var bs = document.getElementById('demoSizeBefore'), as = document.getElementById('demoSizeAfter');
+  if (bf) bf.innerHTML = '<i>' + picSvg(15) + '</i><i>文字</i><i>文字</i><i>' + picSvg(15) + '</i>';
+  if (af) af.innerHTML = '<i>' + picSvg(30) + '</i><i>文字</i><i>文字</i><i>' + picSvg(30) + '</i>';
+  var i, big = '';
+  for (i = 0; i < 6; i++) { big += '<i>' + picSvg(18) + '</i>'; }
+  if (bs) bs.innerHTML = '<i>' + picSvg(22) + '</i><i>' + picSvg(11) + '</i>'
+    + '<i>' + picSvg(16) + '</i><i>' + picSvg(9) + '</i>'
+    + '<i>' + picSvg(13) + '</i><i>' + picSvg(20) + '</i>';
+  if (as) as.innerHTML = big;
+  var mb = document.getElementById('demoMergeBefore'), ma = document.getElementById('demoMergeAfter');
+  if (mb) { mb.innerHTML = mergeSvg(false); }
+  if (ma) { ma.innerHTML = mergeSvg(true); }
+}
+drawDemos();
+
+/* 执行 */
+function doMerge() {
+  UI.status('正在拆解表中表…', 'busy');
+  setTimeout(function () {
+    try { ChartProcess.mergeTables(); }
+    catch (e) { UI.status('表格合一失败：' + (e.message || e), 'err'); }
+  }, 30);
+}
+function doGrid() {
+  var o = {
+    rows: document.getElementById('gr-rows').value,
+    cols: document.getElementById('gr-cols').value,
+    shade: document.getElementById('gr-shade').checked,
+    shadeColor: document.getElementById('gr-color').value
+  };
+  UI.once(function () { return ChartProcess.insertGrid(o); }, '插入表格');
+}
+function doFill() {
+  var v = 'sel', rs = document.getElementsByName('fiScope');
+  for (var i = 0; i < rs.length; i++) { if (rs[i].checked) { v = rs[i].value; break; } }
+  ChartProcess.fillCells({ scope: v });
+}
+</script>
+</body>
+</html>

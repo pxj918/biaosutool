@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script src="errbar.js"></script>
+<meta charset="UTF-8">
+<title>AI格式转换</title>
+<link rel="stylesheet" href="shell.css">
+<script src="../js/utils.js"></script>
+<script src="../js/MdToWord.js"></script>
+<script src="common.js"></script>
+<script src="shell.js"></script>
+<style>
+#mdInput{width:100%;height:260px;resize:vertical;padding:9px;border:1px solid #c9d2de;border-radius:5px;
+  font-family:Consolas,"Microsoft YaHei",monospace;font-size:12px;line-height:1.6;background:#fff;color:#333}
+#mdInput:focus{outline:none;border-color:#1f4e9c;box-shadow:0 0 0 2px rgba(31,78,156,.1)}
+#mdInput::placeholder{color:#b8c1cf}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <span class="logo">AI</span><h1>AI 格式转换</h1><span class="ready">同学，早点下班！</span>
+</header>
+
+<div class="pin-top">
+  <div class="tip">Markdown → Word 干净版式，插入到光标处（有选区则替换）</div>
+</div>
+
+<div class="scroll-area">
+
+  <div class="card">
+    <div class="card-hd">
+      <span class="card-ic">转</span>
+      <span class="card-tx"><span class="card-nm">Markdown 转 Word</span><span class="card-sb">保留标题/加粗/表格，插入到光标处</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <p class="hint" style="margin-top:0">保留 <b>标题</b>（标题1-9样式+大纲）· <b>加粗</b> · <b>表格</b>（真实表格）· <b>下划线</b>；列表/引用/代码块转正文并清理格式。</p>
+      <textarea id="mdInput" spellcheck="false" placeholder="在此粘贴 Markdown 源码（从网页或 AI 对话复制）"></textarea>
+      <div class="foot-btns" style="margin-top:6px">
+        <button type="button" class="btn alt" onclick="fillFromClipboard()">从剪贴板粘贴</button>
+        <button type="button" class="btn alt" onclick="clearInput()">清空</button>
+      </div>
+      <button type="button" class="card-run" onclick="doInsert()">转换并插入到光标处</button>
+      <p class="hint">支持：# 标题、**加粗**、|表格|、___下划线___、- 列表、&gt; 引用、```代码块```。空行会略去。</p>
+    </div>
+  </div>
+
+</div>
+
+<div class="pin-bottom">
+  <div id="status"></div>
+</div>
+
+<script>
+function doInsert(){
+  var md = document.getElementById('mdInput').value;
+  if (!md || !md.replace(/\s/g, '')) { UI.status('请先粘贴 Markdown 内容。','err'); return; }
+  UI.busy(true);
+  UI.status('正在转换并插入…','busy');
+  setTimeout(function(){
+    try {
+      var r = MdToWord.insert(md);
+      UI.busy(false);
+      if (r && r.ok) {
+        UI.status('完成：' + (r.msg || '已插入') + '。', 'ok');
+        document.getElementById('mdInput').value = '';
+      } else {
+        UI.status((r && r.msg) || '转换失败。', 'err');
+      }
+    } catch (e) {
+      UI.busy(false);
+      UI.status('转换出错：' + (e.message || e), 'err');
+    }
+  }, 30);
+}
+function clearInput(){ document.getElementById('mdInput').value = ''; UI.clearStatus(); }
+function fillFromClipboard(){
+  var el = document.getElementById('mdInput');
+  el.focus();
+  UI.status('已聚焦输入框，请按 Ctrl+V 粘贴。','ok');
+}
+</script>
+</body>
+</html>

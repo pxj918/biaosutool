@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script src="errbar.js"></script>
+<meta charset="UTF-8">
+<title>清理格式</title>
+<link rel="stylesheet" href="shell.css">
+<script src="../js/utils.js"></script>
+<script src="../js/CleanProcess.js"></script>
+<script src="common.js"></script>
+<script src="shell.js"></script>
+</head>
+<body>
+
+<header class="top">
+  <span class="logo">清</span><h1>清理格式</h1><span class="ready">同学，早点下班！</span>
+</header>
+
+<div class="pin-top">
+  <div class="cfg">
+    <span class="lb">范围</span>
+    <div class="seg" id="cl-scope">
+      <button type="button" class="seg-btn active" data-v="all">全文</button>
+      <button type="button" class="seg-btn" data-v="sel">选中内容</button>
+    </div>
+  </div>
+  <div class="warn">⚠ 批量清理不可撤销，处理前请先另存备份。清理过程中请勿滚动或编辑文档。</div>
+</div>
+
+<div class="scroll-area">
+
+  <div class="card">
+    <div class="card-hd">
+      <span class="card-ic">统</span>
+      <span class="card-tx"><span class="card-nm">格式统一</span><span class="card-sb">清除手动格式，统一套用样式设置（较慢）</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <p class="hint" style="margin-top:0">一键清除手动格式并统一套用样式。手册提示：处理速度较慢，请耐心等待。</p>
+      <button type="button" class="card-run" onclick="runUnify()">开始执行</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hd">
+      <span class="card-ic">空</span>
+      <span class="card-tx"><span class="card-nm">删除空白内容</span><span class="card-sb">空格 / 空段 / 段首空格 / 空白页，可多选</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <div class="grid2">
+        <label class="ck-line"><input type="checkbox" id="bl-1"> 清除空格</label>
+        <label class="ck-line"><input type="checkbox" id="bl-2"> 清除空段</label>
+        <label class="ck-line"><input type="checkbox" id="bl-3"> 段首空格</label>
+        <label class="ck-line"><input type="checkbox" id="bl-4"> 空白页</label>
+      </div>
+      <button type="button" class="card-run" onclick="doBlank()">开始执行</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hd">
+      <span class="card-ic">符</span>
+      <span class="card-tx"><span class="card-nm">删除分隔符</span><span class="card-sb">分页符 / 分栏符 / 换行符 / 分节符，可多选</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <div class="grid2">
+        <label class="ck-line"><input type="checkbox" id="bk-1"> 分页符</label>
+        <label class="ck-line"><input type="checkbox" id="bk-2"> 分栏符</label>
+        <label class="ck-line"><input type="checkbox" id="bk-3"> 换行符</label>
+        <label class="ck-line"><input type="checkbox" id="bk-4"> 分节符</label>
+      </div>
+      <button type="button" class="card-run" onclick="doBreaks()">开始执行</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hd">
+      <span class="card-ic">字</span>
+      <span class="card-tx"><span class="card-nm">删除文字格式</span><span class="card-sb">加粗 / 斜体 / 下划线 / 颜色 / 超链接等，可多选</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <div class="grid2">
+        <label class="ck-line"><input type="checkbox" id="ff-1"> 加粗</label>
+        <label class="ck-line"><input type="checkbox" id="ff-2"> 斜体</label>
+        <label class="ck-line"><input type="checkbox" id="ff-3"> 下划线</label>
+        <label class="ck-line"><input type="checkbox" id="ff-4"> 删除线</label>
+        <label class="ck-line"><input type="checkbox" id="ff-5"> 上下标</label>
+        <label class="ck-line"><input type="checkbox" id="ff-6"> 字体颜色</label>
+        <label class="ck-line"><input type="checkbox" id="ff-7"> 超链接属性</label>
+        <label class="ck-line"><input type="checkbox" id="ff-8"> 批注</label>
+        <label class="ck-line"><input type="checkbox" id="ff-9"> 文字效果</label>
+      </div>
+      <button type="button" class="card-run" onclick="doFontFormat()">开始执行</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hd">
+      <span class="card-ic">对</span>
+      <span class="card-tx"><span class="card-nm">删除对象</span><span class="card-sb">形状 / 图片 / 附件 / SmartArt，可多选</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <div class="grid2">
+        <label class="ck-line"><input type="checkbox" id="ob-1"> 形状（浮动图形）</label>
+        <label class="ck-line"><input type="checkbox" id="ob-2"> 图片（嵌入型）</label>
+        <label class="ck-line"><input type="checkbox" id="ob-3"> 附件</label>
+        <label class="ck-line"><input type="checkbox" id="ob-4"> SmartArt</label>
+      </div>
+      <button type="button" class="card-run danger" onclick="doObjects()">开始删除</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hd">
+      <span class="card-ic">样</span>
+      <span class="card-tx"><span class="card-nm">删除多余样式</span><span class="card-sb">清理文档样式列表中未使用的样式</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <p class="hint" style="margin-top:0">当前 WPS JSA 接口对样式遍历支持有限，点击可尝试清理。</p>
+      <button type="button" class="card-run" onclick="doStyles()">清理未使用样式</button>
+    </div>
+  </div>
+
+</div>
+
+<div class="pin-bottom">
+  <div id="bar" class="bar"><i id="barFill"></i></div>
+  <div id="status"></div>
+</div>
+
+<script>
+function scope(){ return Shell.segVal('cl-scope'); }
+function doBlank(){
+  var o={scope:scope(),keys:Shell.checks('bl',4)};
+  UI.once(function(){ return CleanProcess.blank(o); }, '删除空白内容');
+}
+function doBreaks(){
+  var o={scope:scope(),keys:Shell.checks('bk',4)};
+  UI.once(function(){ return CleanProcess.breaks(o); }, '删除分隔符');
+}
+function doFontFormat(){
+  var o={scope:scope(),keys:Shell.checks('ff',9)};
+  UI.once(function(){ return CleanProcess.fontFormat(o); }, '删除文字格式');
+}
+function doObjects(){
+  var o={keys:Shell.checks('ob',4)};
+  UI.once(function(){ return CleanProcess.objects(o); }, '删除对象');
+}
+function runUnify(){ UI.once(function(){ return CleanProcess.unify(scope()); }, '格式统一'); }
+function doStyles(){ UI.once(function(){ return CleanProcess.removeUnusedStyles(); }, '删除多余样式'); }
+</script>
+</body>
+</html>

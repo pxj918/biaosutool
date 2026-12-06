@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script src="errbar.js"></script>
+<meta charset="UTF-8">
+<title>便捷功能</title>
+<link rel="stylesheet" href="shell.css">
+<script src="../js/utils.js"></script>
+<script src="../js/CleanProcess.js"></script>
+<script src="../js/Convenient.js"></script>
+<script src="../js/BidInfo.js"></script>
+<script src="../js/Declaration.js"></script>
+<script src="common.js"></script>
+<script src="shell.js"></script>
+<style>
+#declPreview{width:100%;min-height:100px;resize:vertical;padding:8px;border:1px solid #e3e8ef;border-radius:5px;
+  font-family:"Microsoft YaHei",sans-serif;font-size:11px;line-height:1.7;background:#fbfcfe;color:#333}
+.dbadge{display:inline-block;padding:2px 8px;border-radius:3px;font-size:11px;font-weight:bold;margin-left:6px}
+.dbadge.mid{background:#e8eef7;color:#1f4e9c}
+.dbadge.small{background:#eaf7ee;color:#2b7a3d}
+.dbadge.tiny{background:#fff3e0;color:#b8860b}
+.dbadge.over{background:#fdecec;color:#b03030}
+.fld{display:flex;align-items:center;gap:6px;margin:6px 0}
+.fld .lb{width:72px;flex:none;color:#7b8798;font-size:12px}
+.fld input[type=text],.fld select{flex:1;min-width:0}
+/* 投标信息录入 */
+.bi-row{display:flex;align-items:center;gap:6px;margin:6px 0}
+.bi-row .lb{width:96px;flex:none;color:#7b8798;font-size:12px;text-align:right}
+.bi-row input[type=text]{flex:1;min-width:0}
+.bi-row .btn{flex:none;white-space:nowrap}
+.bi-tip{font-size:11px;color:#98a2b3;margin:6px 0 2px;line-height:1.6}
+/* 入口卡片（点击进入独立操作页） */
+.entry-cv{font-size:17px;color:#98a2b3;line-height:1}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <span class="logo">捷</span><h1>便捷功能</h1><span class="ready">同学，早点下班！</span>
+</header>
+
+<div class="pin-top">
+  <div class="tip">金额大写 · 标题大纲 · 目录处理 · 以色换色 · 横向页 · 签字盖章 · AI 格式 · 其他</div>
+  <div class="warn">⚠ 处理前请先另存备份。</div>
+</div>
+
+<div class="scroll-area">
+
+  <!-- 投标信息：填写一次自动保存，逐项插入文档 -->
+  <div class="card" data-open="0">
+    <div class="card-hd">
+      <span class="card-ic">信</span>
+      <span class="card-tx"><span class="card-nm">投标信息</span><span class="card-sb">填写一次自动保存，点「插入」快速写入文档光标处</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <div id="bi-fields"></div>
+      <p class="bi-tip">信息自动保存在本机，下次打开自动带出；「插入」写入到文档当前光标处。</p>
+      <div class="foot-btns" style="margin-top:6px">
+        <button type="button" class="btn alt" onclick="biInsertAll()">全部插入</button>
+        <button type="button" class="btn alt" onclick="biClear()">清空</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" data-open="0">
+    <div class="card-hd">
+      <span class="card-ic">¥</span>
+      <span class="card-tx"><span class="card-nm">小写金额转大写</span><span class="card-sb">输入或读取选区金额，插入到光标处</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <div class="rw"><span class="lb">金额</span><input type="text" id="mo-val" class="w120" placeholder="如 10546.50"></div>
+      <div class="rw"><span class="lb">快捷</span>
+        <select id="mo-quick" class="w120" onchange="applyQuickMoney()">
+          <option value="">选择常用金额…</option>
+          <option value="100">100</option><option value="1000">1,000</option><option value="10000">10,000</option>
+          <option value="10546.50">10,546.50</option><option value="100000">100,000</option>
+        </select>
+        <button type="button" class="btn sm alt" onclick="readSelMoney()">读取选区</button>
+      </div>
+      <div id="mo-result" class="hint" style="margin:8px 0;font-size:13px;color:#2b7a3d"></div>
+      <button type="button" class="card-run" onclick="doMoney()">插入到光标处</button>
+    </div>
+  </div>
+
+  <div class="card" data-open="0">
+    <div class="card-hd">
+      <span class="card-ic">标</span>
+      <span class="card-tx"><span class="card-nm">标题 / 大纲处理</span><span class="card-sb">标题大纲互转、升降级、设为正文</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <div class="rw"><span class="lb">范围</span>
+        <div class="seg" id="he-scope">
+          <button type="button" class="seg-btn active" data-v="all">全文</button>
+          <button type="button" class="seg-btn" data-v="sel">选中内容</button>
+        </div>
+      </div>
+      <button type="button" class="card-run alt" onclick="Convenient.headingOutline()">标题大纲互转</button>
+      <div class="foot-btns" style="margin-top:6px">
+        <button type="button" class="btn alt" onclick="Convenient.headingLevel({scope:Shell.segVal('he-scope'),dir:'up'})">升级一级</button>
+        <button type="button" class="btn alt" onclick="Convenient.headingLevel({scope:Shell.segVal('he-scope'),dir:'down'})">降级一级</button>
+      </div>
+      <button type="button" class="card-run" style="margin-top:6px" onclick="Convenient.toBody({scope:Shell.segVal('he-scope')})">设为正文（清除标题/大纲）</button>
+    </div>
+  </div>
+
+  <div class="card" data-open="0">
+    <div class="card-hd">
+      <span class="card-ic">录</span>
+      <span class="card-tx"><span class="card-nm">目录处理</span><span class="card-sb">清除目录上的图片 / 导航空白</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <button type="button" class="card-run alt" onclick="UI.once(function(){return Convenient.clearTocImages();},'清除目录图片')">清除目录上的图片</button>
+      <button type="button" class="card-run alt" onclick="UI.once(function(){return Convenient.clearTocBlank();},'清除导航空白')">清除目录导航空白</button>
+    </div>
+  </div>
+
+  <div class="card" data-open="0">
+    <div class="card-hd">
+      <span class="card-ic">色</span>
+      <span class="card-tx"><span class="card-nm">以色换色</span><span class="card-sb">把一种文字色/底纹色批量换成另一种</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <div class="rw"><span class="lb">范围</span>
+        <select id="co-mode" class="w150">
+          <option value="1">全文 · 文字颜色</option><option value="2">全文 · 表格底纹</option>
+          <option value="3">选区 · 文字颜色</option><option value="4">选区 · 表格底纹</option>
+        </select>
+      </div>
+      <div class="rw"><span class="lb">原色</span>
+        <span class="color-pick">
+          <button type="button" class="swatch-btn" data-for="co-old"><i style="background:#000000"></i></button>
+          <input type="color" id="co-old" value="#000000" style="position:absolute;opacity:0;width:0;height:0;padding:0;border:0">
+          <span class="hex">#000000</span><span class="swatches" id="sw-co-old"></span>
+        </span>
+        <button type="button" class="btn sm alt" onclick="pickOld()">取选中文字色</button>
+      </div>
+      <div class="rw"><span class="lb">新色</span>
+        <span class="color-pick">
+          <button type="button" class="swatch-btn" data-for="co-new"><i style="background:#FF0000"></i></button>
+          <input type="color" id="co-new" value="#FF0000" style="position:absolute;opacity:0;width:0;height:0;padding:0;border:0">
+          <span class="hex">#FF0000</span><span class="swatches" id="sw-co-new"></span>
+        </span>
+      </div>
+      <button type="button" class="card-run" onclick="doColor()">开始替换</button>
+      <p class="hint">"取选中文字色"：选中带目标颜色的文字后点击。"自动"色无法替换，需为真实色值。</p>
+    </div>
+  </div>
+
+  <div class="card" data-open="0">
+    <div class="card-hd">
+      <span class="card-ic">横</span>
+      <span class="card-tx"><span class="card-nm">插入横向页</span><span class="card-sb">插入空白横向页 / 选中内容转横向</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <div class="rw"><span class="lb">页数</span>
+        <span class="stepper"><button type="button" data-for="pg-count" data-step="-1">−</button><input type="number" id="pg-count" value="1" min="1" max="50"><button type="button" data-for="pg-count" data-step="1">＋</button></span>
+      </div>
+      <button type="button" class="card-run alt" onclick="doLandscape()">插入空白横向页</button>
+      <button type="button" class="card-run" style="margin-top:6px" onclick="UI.once(function(){return Convenient.selectionToLandscape();},'转为横向')">把选中内容转为横向</button>
+    </div>
+  </div>
+
+  <!-- 入口卡片：点击进入独立操作页（与收费版一致） -->
+  <div class="card" data-open="0" data-entry="signature">
+    <div class="card-hd">
+      <span class="card-ic">签</span>
+      <span class="card-tx"><span class="card-nm">签字盖章汇总</span><span class="card-sb">扫描签字/盖章/签名关键词并汇总页码</span></span>
+      <span class="card-cv entry-cv">›</span>
+    </div>
+  </div>
+
+  <div class="card" data-open="0" data-entry="suoyinbiao">
+    <div class="card-hd">
+      <span class="card-ic">索</span>
+      <span class="card-tx"><span class="card-nm">评分索引表</span><span class="card-sb">标起止页书签，自动写入页码引用并汇总</span></span>
+      <span class="card-cv entry-cv">›</span>
+    </div>
+  </div>
+
+  <div class="card" data-open="0">
+    <div class="card-hd">
+      <span class="card-ic">AI</span>
+      <span class="card-tx"><span class="card-nm">AI 格式转换</span><span class="card-sb">把 AI 生成的内容保留原格式粘贴到 Word</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <button type="button" class="card-run" onclick="UI.once(function(){return Convenient.aiPasteGuide();},'AI格式')">查看操作步骤</button>
+    </div>
+  </div>
+
+  <div class="card" data-open="0">
+    <div class="card-hd">
+      <span class="card-ic">其</span>
+      <span class="card-tx"><span class="card-nm">其他便捷功能</span><span class="card-sb">删除页眉页脚 / 英文标点转中文</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <button type="button" class="card-run alt" onclick="UI.once(function(){return Convenient.removeHeaderFooter();},'删除页眉页脚')">批量删除页眉页脚</button>
+      <button type="button" class="card-run alt" onclick="UI.once(function(){return Convenient.punctuation();},'标点转换')">英文标点转中文</button>
+    </div>
+  </div>
+
+  <!-- 中小企业声明函（从功能区移入便捷功能，与收费版一致） -->
+  <div class="card" data-open="0">
+    <div class="card-hd">
+      <span class="card-ic">函</span>
+      <span class="card-tx"><span class="card-nm">中小企业声明函</span><span class="card-sb">按国家标准自动判定企业类型，生成声明函</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <div class="rw"><span class="lb">类型</span>
+        <div class="seg" id="d-mode">
+          <button type="button" class="seg-btn active" data-v="goods">货物类（制造商）</button>
+          <button type="button" class="seg-btn" data-v="service">服务/工程类</button>
+        </div>
+      </div>
+      <div class="fld"><span class="lb">标的名称</span><input type="text" id="d-name" class="w150" placeholder="货物或标的名称"></div>
+      <div class="fld"><span class="lb">所属行业</span><select id="d-ind" class="w180"></select></div>
+      <div class="fld"><span class="lb">企业名称</span><input type="text" id="d-corp" class="w150" placeholder="制造商/承建企业名称"></div>
+      <div class="fld"><span class="lb">从业人数</span><input type="number" id="d-emp" class="w90" min="0" placeholder="人"><span class="mini">人</span></div>
+      <div class="fld"><span class="lb">营业收入</span><input type="number" id="d-rev" class="w90" min="0" step="0.01" placeholder="万元"><span class="mini">万元</span></div>
+      <div class="fld"><span class="lb">资产总额</span><input type="number" id="d-ast" class="w90" min="0" step="0.01" placeholder="万元"><span class="mini">万元</span></div>
+      <div class="rw"><span class="lb">判定结果</span><span id="d-badge" class="mini">填写数据后自动判定</span></div>
+      <div class="foot-btns" style="margin:8px 0 6px">
+        <button type="button" class="btn alt" onclick="declAddItem()">加入清单</button>
+        <button type="button" class="btn alt" onclick="declClearForm()">清空表单</button>
+      </div>
+      <div class="rw"><span class="lb">清单（<span id="d-count">0</span> 项）</span></div>
+      <div class="listbox" id="d-list"><div class="mini">尚无条目，填写上方后点"加入清单"</div></div>
+      <div class="foot-btns" style="margin:6px 0">
+        <button type="button" class="btn alt" onclick="declRemoveLast()">删除末项</button>
+        <button type="button" class="btn alt" onclick="declClearAll()">清空清单</button>
+      </div>
+      <div class="rw"><span class="lb">生成预览</span></div>
+      <textarea id="declPreview" readonly></textarea>
+      <button type="button" class="card-run" style="margin-top:8px" onclick="declDoInsert()">插入到文档光标处</button>
+    </div>
+  </div>
+
+</div>
+
+<div class="pin-bottom">
+  <div id="bar" class="bar"><i id="barFill"></i></div>
+  <div id="status"></div>
+</div>
+
+<script>
+/* ---------- 入口卡片：点击整行进入独立操作页 ---------- */
+(function () {
+  var entries = document.querySelectorAll('.card[data-entry]');
+  for (var i = 0; i < entries.length; i++) {
+    (function (c) {
+      var kind = c.getAttribute('data-entry');
+      var hd = c.querySelector('.card-hd');
+      if (!hd) return;
+      hd.addEventListener('click', function () {
+        if (kind === 'signature') window.location.href = 'signature.html';
+        else if (kind === 'suoyinbiao') window.location.href = 'suoyinBiao.html';
+      });
+    })(entries[i]);
+  }
+})();
+
+/* ---------- 投标信息：渲染字段 + 自动保存 + 逐项插入 ---------- */
+(function () {
+  var box = document.getElementById('bi-fields');
+  if (!box) return;
+  var fields = BidInfo.FIELDS;
+  for (var i = 0; i < fields.length; i++) {
+    (function (f) {
+      var row = document.createElement('div');
+      row.className = 'bi-row';
+      var lb = document.createElement('span');
+      lb.className = 'lb'; lb.textContent = f.label;
+      var inp = document.createElement('input');
+      inp.type = 'text'; inp.id = 'bi-' + f.id; inp.placeholder = f.ph;
+      inp.value = BidInfo.get(f.id);
+      inp.onchange = function () { BidInfo.set(f.id, inp.value); UI.status('已自动保存：' + f.label, 'ok'); };
+      var btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'btn sm'; btn.textContent = '插入';
+      btn.onclick = function () {
+        var v = inp.value;
+        if (!v) { UI.status('「' + f.label + '」尚未填写。', 'err'); return; }
+        BidInfo.set(f.id, v);
+        var r = BidInfo.insertText(v);
+        UI.status(r ? ('已插入：' + v) : '插入失败', r ? 'ok' : 'err');
+      };
+      row.appendChild(lb); row.appendChild(inp); row.appendChild(btn);
+      box.appendChild(row);
+    })(fields[i]);
+  }
+})();
+function biInsertAll() {
+  var r = BidInfo.insertAll();
+  UI.status(r ? '已插入全部投标信息。' : '没有可插入的内容', r ? 'ok' : 'err');
+}
+function biClear() {
+  if (!Utils.confirm('确定清空已保存的投标信息吗？')) return;
+  BidInfo.clear();
+  var fields = BidInfo.FIELDS;
+  for (var i = 0; i < fields.length; i++) {
+    var el = document.getElementById('bi-' + fields[i].id);
+    if (el) el.value = '';
+  }
+  UI.status('已清空投标信息。', 'ok');
+}
+
+document.getElementById('sw-co-old').innerHTML = UI.chipsHTML('co-old');
+document.getElementById('sw-co-new').innerHTML = UI.chipsHTML('co-new');
+function applyQuickMoney(){ var v=document.getElementById('mo-quick').value; if(v) document.getElementById('mo-val').value=v; }
+function readSelMoney(){
+  var r=Convenient.readMoney();
+  if(r.ok){ document.getElementById('mo-val').value=r.num; document.getElementById('mo-result').innerHTML='大写：'+r.upper; }
+  else { UI.status(r.msg,'err'); }
+}
+function doMoney(){
+  var o={money:document.getElementById('mo-val').value, insert:true};
+  var r=Convenient.money(o);
+  if(r===1){ var num=parseFloat(String(o.money).replace(/[,，¥￥\s]/g,'')); document.getElementById('mo-result').innerHTML='已插入：'+Convenient.numToChineseUpper(num); }
+}
+function pickOld(){
+  var c=Convenient.pickColor();
+  if(c){ document.getElementById('co-old').value=c; UI.syncColor('co-old'); UI.status('已取原色：'+c,'ok'); }
+  else UI.status('取色失败，请选中带颜色的文字','err');
+}
+function doColor(){
+  var o={mode:document.getElementById('co-mode').value, oldColor:document.getElementById('co-old').value, newColor:document.getElementById('co-new').value};
+  Convenient.colorReplace(o);
+}
+function doLandscape(){
+  var o={count:document.getElementById('pg-count').value};
+  UI.once(function(){ return Convenient.insertLandscape(o); }, '插入横向页');
+}
+
+/* ---------- 中小企业声明函 ---------- */
+var declItems=[];
+var declMode='goods';
+(function(){
+  var sel=document.getElementById('d-ind');
+  for(var i=0;i<Declaration.INDUSTRIES.length;i++){
+    var op=document.createElement('option'); op.value=i; op.textContent=Declaration.INDUSTRIES[i].n; sel.appendChild(op);
+  }
+  sel.onchange=declUpdateBadge;
+  var sg=document.getElementById('d-mode'), bs=sg.querySelectorAll('.seg-btn');
+  for(var j=0;j<bs.length;j++){
+    (function(b){ b.onclick=function(){
+      for(var k=0;k<bs.length;k++) bs[k].className='seg-btn';
+      b.className='seg-btn active'; declMode=b.getAttribute('data-v'); declRefresh();
+    };})(bs[j]);
+  }
+  var ids=['d-emp','d-rev','d-ast'];
+  for(var m=0;m<ids.length;m++){ (function(id){ document.getElementById(id).addEventListener('input',declUpdateBadge); })(ids[m]); }
+})();
+function declUpdateBadge(){
+  var idx=parseInt(document.getElementById('d-ind').value,10);
+  var it={emp:document.getElementById('d-emp').value,rev:document.getElementById('d-rev').value,ast:document.getElementById('d-ast').value};
+  if(isNaN(idx)) return;
+  var r=Declaration.classify(idx,it), badge=document.getElementById('d-badge');
+  if(!(it.emp||it.rev||it.ast)){ badge.textContent='填写数据后自动判定'; badge.className='mini'; return; }
+  var cls=(r.level==='中型企业')?'mid':(r.level==='小型企业')?'small':(r.level==='微型企业')?'tiny':'over';
+  badge.innerHTML='<span class="dbadge '+cls+'">'+r.level+'</span>'+(r.over?'（超过中小微上限，不能出具声明函）':'');
+}
+function declAddItem(){
+  var name=document.getElementById('d-name').value.trim();
+  if(!name){ UI.status('请填写标的名称。','err'); return; }
+  declItems.push({name:name, ind:parseInt(document.getElementById('d-ind').value,10),
+    corp:document.getElementById('d-corp').value.trim(), emp:document.getElementById('d-emp').value,
+    rev:document.getElementById('d-rev').value, ast:document.getElementById('d-ast').value});
+  declRefresh(); declClearForm(); UI.status('已加入清单，共 '+declItems.length+' 项。','ok');
+}
+function declClearForm(){
+  ['d-name','d-corp','d-emp','d-rev','d-ast'].forEach(function(id){ document.getElementById(id).value=''; });
+  document.getElementById('d-ind').value=0; declUpdateBadge();
+}
+function declRemoveLast(){ if(declItems.length){ declItems.pop(); declRefresh(); } }
+function declClearAll(){ declItems=[]; declRefresh(); }
+function declRefresh(){
+  document.getElementById('d-count').textContent=declItems.length;
+  var list=document.getElementById('d-list');
+  if(!declItems.length){ list.innerHTML='<div class="mini">尚无条目，填写上方后点"加入清单"</div>'; }
+  else{
+    var h='';
+    for(var i=0;i<declItems.length;i++){
+      var it=declItems[i], ind=Declaration.INDUSTRIES[it.ind];
+      var lv=ind?Declaration.classify(it.ind,it).level:'';
+      h+='<div class="item">'+(i+1)+'. '+it.name+'（'+(ind?ind.n:'')+'）→ '+lv+'</div>';
+    }
+    list.innerHTML=h;
+  }
+  document.getElementById('declPreview').value=declItems.length?Declaration.previewText(declItems,declMode):'（清单为空，加入条目后显示预览）';
+}
+function declDoInsert(){
+  if(!declItems.length){ UI.status('清单为空，请先加入条目。','err'); return; }
+  UI.busy(true); UI.status('正在插入…','busy');
+  setTimeout(function(){
+    try{ var n=Declaration.insert(declItems,declMode); UI.busy(false); UI.status('已插入 '+n+' 条声明函内容。','ok'); }
+    catch(e){ UI.busy(false); UI.status('插入失败：'+(e.message||e),'err'); }
+  },30);
+}
+declRefresh();
+</script>
+</body>
+</html>

@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script src="errbar.js"></script>
+<meta charset="UTF-8">
+<title>签字盖章汇总</title>
+<script src="../js/utils.js"></script>
+<script src="../js/CleanProcess.js"></script>
+<script src="../js/Convenient.js"></script>
+<style>
+  /* 签字盖章汇总 —— 界面结构对齐收费版 qzghz.html（v2 判定规则） */
+  html, body { height: 100%; }
+  body { font-family: "Microsoft YaHei", sans-serif; font-size: 13px; margin: 0; padding: 8px 10px;
+         background: #eef1f5; color: #333; box-sizing: border-box;
+         display: flex; flex-direction: column; overflow: hidden; }
+
+  /* 顶栏 */
+  .top { flex: none; height: 46px; display: flex; align-items: center; gap: 9px;
+         margin: -8px -10px 6px; padding: 0 12px; background: #fff;
+         border-bottom: 1px solid #E3E8EF; }
+  .back { width: 24px; height: 26px; flex: none; border: none; background: transparent;
+          border-radius: 6px; color: #5a6b82; cursor: pointer; font-size: 20px; line-height: 1;
+          display: flex; align-items: center; justify-content: center; padding: 0; }
+  .back:hover { background: #eef2f8; color: #1f4e9c; }
+  .logo { width: 24px; height: 24px; border-radius: 7px; flex: none; color: #fff;
+          background: linear-gradient(135deg, #3B7BE0, #1F4E9C);
+          display: flex; align-items: center; justify-content: center; font-size: 13px; }
+  .top h1 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: .2px; color: #20242B; }
+  .top .ready { margin-left: auto; font-size: 11px; font-weight: 400; color: #8A94A6; }
+
+  /* 统计条 */
+  .stat { flex: none; background: #fff; border: 1px solid #e3e8ef; border-radius: 6px;
+          padding: 5px 9px; margin-bottom: 7px; font-size: 11px; color: #7b8798;
+          display: flex; align-items: center; gap: 6px; }
+  .stat b { color: #1f4e9c; font-weight: bold; }
+  .stat .sp { flex: 1 1 auto; }
+  .stat .bad { color: #b06a00; }
+
+  /* 筛选 + 重新扫描 */
+  .tools { flex: none; display: flex; gap: 6px; margin-bottom: 7px; align-items: center; }
+  .seg { display: flex; border: 1px solid #cfd6e0; border-radius: 4px; overflow: hidden; flex: none; }
+  .seg-i { font-size: 11px; color: #66707f; padding: 0 6px; line-height: 21px; cursor: pointer;
+           background: #fff; white-space: nowrap; user-select: none; }
+  .seg-i + .seg-i { border-left: 1px solid #cfd6e0; }
+  .seg-i.on { color: #fff; background: #1f4e9c; }
+  .seg-i:hover:not(.on) { background: #f4f8fe; }
+  .seg-i i { font-style: normal; opacity: .75; margin-left: 3px; }
+  .mini { height: 23px; padding: 0 7px; font-size: 11px; line-height: 21px;
+          border: 1px solid #cfd6e0; border-radius: 4px; background: #fff; color: #555;
+          cursor: pointer; font-family: inherit; flex: none; }
+  .mini:hover { background: #f4f8fe; border-color: #c5d3e8; }
+
+  /* 清单 */
+  .list { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
+          background: #fff; border: 1px solid #e3e8ef; border-radius: 6px;
+          overflow: hidden; margin-bottom: 7px; }
+  .list-bd { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+  .list-bd::-webkit-scrollbar { width: 6px; }
+  .list-bd::-webkit-scrollbar-thumb { background: #c9d4e4; border-radius: 3px; }
+
+  .it { display: flex; align-items: flex-start; padding: 5px 9px 6px;
+        border-bottom: 1px solid #eef2f8; cursor: pointer; box-sizing: border-box; }
+  .it:nth-child(even) { background: #fafbfd; }
+  .it:hover { background: #f4f8fe; }
+  .it.on { background: #e8f0fe; box-shadow: inset 3px 0 0 #1f4e9c; }
+  .body { flex: 1 1 auto; min-width: 0; }
+  .l1 { display: flex; align-items: center; gap: 5px; }
+  .l2 { display: flex; align-items: center; gap: 5px; margin-top: 2px; }
+  .no { font-size: 11px; color: #b9c2ce; min-width: 12px; }
+  .tag { font-size: 10px; border-radius: 3px; padding: 0 5px; line-height: 15px;
+         border: 1px solid transparent; white-space: nowrap; }
+  .t-sig   { color: #1f4e9c; background: #e8f0fe; border-color: #b8cdf3; }
+  .t-stamp { color: #9a6700; background: #fff7e6; border-color: #f0d9a8; }
+  .t-both  { color: #6b4fa8; background: #f2eefb; border-color: #d6c9ef; }
+  .low { font-size: 9.5px; color: #b06a00; background: #fffaf0; border: 1px dashed #e8c98a;
+         border-radius: 3px; padding: 0 4px; line-height: 14px; }
+  .chg { font-size: 9.5px; color: #7b8798; background: #f2f4f7; border: 1px solid #e6eaf0;
+         border-radius: 3px; padding: 0 4px; line-height: 14px; }
+  .pg { margin-left: auto; flex: none; font-size: 11px; color: #1f4e9c; background: #eef4ff;
+        border: 1px solid #cadcf8; border-radius: 4px; padding: 0 6px; line-height: 17px;
+        cursor: pointer; }
+  .pg:hover { background: #e0ebff; border-color: #a9c6f2; }
+  .pg.phy { color: #66707f; background: #f4f6fa; border-color: #dfe5ee; }
+  .sum { flex: 1 1 auto; min-width: 0; font-size: 10.5px; color: #8b97a8; line-height: 1.5;
+         overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .del { flex: none; height: 17px; padding: 0 5px; font-size: 10px; line-height: 15px;
+         border: 1px solid #dfe5ee; border-radius: 3px; background: #fff; color: #8b97a8;
+         cursor: pointer; font-family: inherit; white-space: nowrap; }
+  .del:hover { border-color: #f0b9b5; color: #b53b34; background: #fdecea; }
+  .empty { padding: 30px 14px; text-align: center; color: #b9c2ce; font-size: 12px; line-height: 1.9; }
+  .empty b { color: #8b97a8; font-weight: normal; }
+
+  /* 底部 */
+  .foot { flex: none; }
+  .fstat { height: 18px; margin-bottom: 6px; font-size: 10.5px; line-height: 18px;
+           overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #9aa5b5; }
+  .fstat.done { color: #2e7d32; }
+  .fstat.warn { color: #b06a00; }
+  .fstat.info { color: #1f4e9c; }
+  .navrow { display: flex; gap: 8px; margin-bottom: 7px; }
+  .navrow .mini { height: 28px; flex: 1 1 0; line-height: 26px; font-size: 12px; }
+  .mainrow { display: flex; gap: 8px; }
+  .btn-main { flex: 2; height: 34px; font-size: 13px; color: #fff; background: #1f4e9c;
+              border: 1px solid #1f4e9c; border-radius: 5px; cursor: pointer; font-family: inherit; }
+  .btn-main:hover { background: #2a62c0; border-color: #2a62c0; }
+  .btn-back { flex: 0 0 62px; height: 34px; font-size: 13px; color: #1f4e9c; background: #fff;
+              border: 1px solid #b8cdf3; border-radius: 5px; cursor: pointer; font-family: inherit; }
+  .btn-back:hover { background: #f4f8fe; }
+
+  /* 扫描进度弹窗（用户要求加的进度条） */
+  .sg-mask { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: rgba(30,40,55,.45);
+    z-index: 99; overflow: auto; text-align: center; }
+  .sg-mask:before { content: ''; display: inline-block; height: 100%; vertical-align: middle; margin-right: -4px; }
+  .sg-dialog { display: inline-block; vertical-align: middle; position: relative; width: 290px;
+    background: #fff; border-radius: 12px; box-shadow: 0 12px 36px rgba(0,0,0,.22);
+    padding: 22px 18px 16px; text-align: center; }
+  .sg-spin { width: 30px; height: 30px; margin: 0 auto 12px; border: 3px solid #e3e8ef;
+    border-top-color: #1f4e9c; border-radius: 50%; animation: sgspin .8s linear infinite; }
+  @keyframes sgspin { to { transform: rotate(360deg); } }
+  .sg-dlg-t { font-size: 14px; font-weight: bold; color: #2b3a4f; }
+  .sg-dlg-n { font-size: 12px; color: #7b8798; margin-top: 5px; }
+  .sg-prog { height: 6px; background: #eef1f5; border-radius: 3px; overflow: hidden; margin: 14px 0 12px; }
+  .sg-prog i { display: block; height: 100%; width: 0; background: #1f4e9c; border-radius: 3px; }
+  .sg-dlg-warn { background: #fff7e6; border: 1px solid #f5dfa8; color: #a8730b;
+    border-radius: 5px; padding: 6px 8px; font-size: 11px; line-height: 1.5; }
+  .sg-dlg-x { position: absolute; right: 9px; top: 7px; border: none; background: transparent;
+    color: #a9b3c2; font-size: 18px; cursor: pointer; line-height: 1; padding: 0; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <button type="button" class="back" id="btnBackTop" title="返回便捷功能" aria-label="返回便捷功能">‹</button>
+  <span class="logo">签</span>
+  <h1>签字盖章汇总</h1>
+  <span class="ready">同学，早点下班！</span>
+</header>
+
+<div class="stat">
+  <span>全文 <b id="stTotal">0</b> 处 · 涉及 <b id="stPage">0</b> 页</span>
+  <span class="sp"></span>
+  <span class="bad" id="stLow"></span>
+</div>
+
+<div class="tools">
+  <div class="seg" id="seg">
+    <span class="seg-i on" data-f="all">全部<i id="nAll">0</i></span>
+    <span class="seg-i" data-f="sig">签字<i id="nSig">0</i></span>
+    <span class="seg-i" data-f="stamp">盖章<i id="nStamp">0</i></span>
+    <span class="seg-i" data-f="both">签章<i id="nBoth">0</i></span>
+    <span class="seg-i" data-f="low">疑似<i id="nLow">0</i></span>
+  </div>
+  <span style="flex:1 1 auto;"></span>
+  <select id="sgMode" class="mini" title="极速模式：一次读全文，秒出结果；精确模式：逐段核对，慢" style="max-width:118px">
+    <option value="fast">极速扫描（推荐）</option>
+    <option value="exact">精确扫描（慢）</option>
+  </select>
+  <button type="button" class="mini" id="btnScan">开始扫描</button>
+</div>
+
+<div class="list">
+  <div class="list-bd" id="listBd"></div>
+</div>
+
+<div class="foot">
+  <div class="fstat" id="hint"></div>
+  <div class="navrow">
+    <button type="button" class="mini" id="btnPrev">‹ 上一处</button>
+    <button type="button" class="mini" id="btnNext">下一处 ›</button>
+  </div>
+  <div class="mainrow">
+    <button type="button" class="btn-main" id="btnCopy">复制清单</button>
+    <button type="button" class="btn-back" id="btnBack">‹ 返回</button>
+  </div>
+</div>
+
+<!-- 扫描进度弹窗 -->
+<div id="scanMask" class="sg-mask" style="display:none">
+  <div class="sg-dialog">
+    <button type="button" class="sg-dlg-x" id="scanStop" title="停止扫描">×</button>
+    <div class="sg-spin"></div>
+    <div class="sg-dlg-t" id="scanTitle">正在扫描全文…</div>
+    <div class="sg-dlg-n" id="scanStage">一次读取全文，大文档也不会卡住</div>
+    <div class="sg-dlg-n" id="scanNum">0 / 0 段</div>
+    <div class="sg-prog"><i id="scanFill"></i></div>
+    <button type="button" class="mini" id="scanCancel" style="height:26px;padding:0 14px">停止扫描</button>
+    <div class="sg-dlg-warn" style="margin-top:10px">处理过程中请勿滚动、编辑、切换文档；<br />页码计算较慢时可点「跳过页码」，清单内容不受影响</div>
+  </div>
+</div>
+
+<!-- 脚本错误可见条：避免白屏无提示 -->
+<div id="errBar" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:120;
+  background:#fdecea;color:#b03030;border-top:1px solid #f0b9b5;padding:7px 10px;
+  font-size:11px;line-height:1.5;word-break:break-all"></div>
+
+<script>
+/* 尽早接管错误：脚本异常时底部红条可见，不再白屏 */
+window.onerror = function (m, u, l) {
+  try { errShow(String(m) + '（第 ' + l + ' 行）'); } catch (e) {}
+  return true;
+};
+var SG_LABEL = { sign: '签字', seal: '盖章', both: '签章' };
+var SG_CLS   = { sign: 't-sig', seal: 't-stamp', both: 't-both' };
+var SG_FK    = { sig: 'sign', stamp: 'seal', both: 'both' };
+
+var sgAll = [];        // 扫描结果（原始，不物理删除）
+var sgGone = {};        // 本次清单内被删掉的下标
+var sgF = 'all';        // all / sig / stamp / both / low
+var sgSel = -1;         // 当前选中项在 sgAll 中的下标
+var sgScanned = false;
+var sgBusy = false;
+var sgStop = false;
+
+function $(id) { return document.getElementById(id); }
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/* ---------- 状态计算 ---------- */
+function alive() {
+  var out = [], i;
+  for (i = 0; i < sgAll.length; i++) { if (!sgGone[i]) { out.push(i); } }
+  return out;
+}
+function visible() {
+  var out = [], a = alive(), n, i, it;
+  for (n = 0; n < a.length; n++) {
+    i = a[n]; it = sgAll[i];
+    if (sgF === 'low') { if (!it.low) { continue; } }
+    else if (SG_FK[sgF]) { if (it.t !== SG_FK[sgF]) { continue; } }
+    out.push(i);
+  }
+  return out;
+}
+function countKind(kind) {
+  var a = alive(), n = 0, i;
+  for (i = 0; i < a.length; i++) { if (sgAll[a[i]].t === kind) { n++; } }
+  return n;
+}
+function countLow() {
+  var a = alive(), n = 0, i;
+  for (i = 0; i < a.length; i++) { if (sgAll[a[i]].low) { n++; } }
+  return n;
+}
+function pagesOf(list) {
+  var map = {}, n = 0, i, p;
+  for (i = 0; i < list.length; i++) {
+    p = sgAll[list[i]].p;
+    if (!map[p]) { map[p] = 1; n++; }
+  }
+  return n;
+}
+function emptyText() {
+  if (sgBusy) { return '正在扫描全文…<br /><b>进度见弹窗，可随时停止</b>'; }
+  if (!sgScanned) {
+    return '还没有扫描<br /><b>点右上角「开始扫描」，列出全文需要签字 / 盖章的位置</b>';
+  }
+  if (sgF === 'low') { return '没有疑似条目<br /><b>说明扫描结果都比较可靠</b>'; }
+  if (!alive().length) {
+    if (!sgAll.length) { return '没有找到签字 / 盖章位置<br /><b>签署页可能是图片，或位于页眉页脚</b>'; }
+    return '清单已清空<br /><b>点「重新扫描」可恢复</b>';
+  }
+  return '没有符合当前筛选的条目';
+}
+
+/* ---------- 渲染 ---------- */
+function renderList() {
+  var vis = visible(), html = '', n, i, it, cls;
+  for (n = 0; n < vis.length; n++) {
+    i = vis[n]; it = sgAll[i];
+    cls = 'it' + (i === sgSel ? ' on' : '');
+    html += '<div class="' + cls + '" data-i="' + i + '">' +
+              '<span class="body">' +
+                '<span class="l1">' +
+                  '<span class="no">' + (n + 1) + '</span>' +
+                  '<span class="tag ' + (SG_CLS[it.t] || 't-sig') + '">' + (SG_LABEL[it.t] || '签字') + '</span>' +
+                  (it.low ? '<span class="low" title="短行且无冒号 / 下划线 / 括号，可能是标题或说明文字">疑似</span>' : '') +
+                  (it.tbl ? '<span class="chg">表</span>' : '') +
+                  '<span class="pg' + (it.phy ? ' phy' : '') + '" data-pg="' + i + '"' +
+                    (it.p ? (it.phy ? ' title="这一节没有页码，此处为物理页序"' : ' title="点击跳到该处"')
+                          : ' title="页码正在后台补算，点这里仍可直接定位"') + '>' +
+                    (it.p ? ('第 ' + it.p + ' 页' + (it.phy ? '(物理)' : '')) : '页码计算中…') + '</span>' +
+                '</span>' +
+                '<span class="l2">' +
+                  '<span class="sum" title="' + esc(it.c) + '">' + esc(it.c) + '</span>' +
+                  '<button type="button" class="del" data-del="' + i + '"' +
+                    ' title="这处不需要签字盖章，从清单移除">删除</button>' +
+                '</span>' +
+              '</span>' +
+            '</div>';
+  }
+  if (!vis.length) { html = '<div class="empty">' + emptyText() + '</div>'; }
+  $('listBd').innerHTML = html;
+
+  var a = alive();
+  $('stTotal').innerHTML = a.length;
+  $('stPage').innerHTML = pagesOf(a);
+  $('stLow').innerHTML = '疑似 ' + countLow();
+  $('nAll').innerHTML = a.length;
+  $('nSig').innerHTML = countKind('sign');
+  $('nStamp').innerHTML = countKind('seal');
+  $('nBoth').innerHTML = countKind('both');
+  $('nLow').innerHTML = countLow();
+
+  var segs = $('seg').getElementsByTagName('span');
+  for (i = 0; i < segs.length; i++) {
+    if (!segs[i].getAttribute('data-f')) { continue; }
+    segs[i].className = 'seg-i' + (segs[i].getAttribute('data-f') === sgF ? ' on' : '');
+  }
+}
+function paint() { renderList(); }
+
+var hintTimer = null;
+function hint(kind, msg) {
+  var el = $('hint');
+  el.className = 'fstat ' + kind;
+  el.innerHTML = esc(msg);
+  el.title = msg;
+  if (hintTimer) { clearTimeout(hintTimer); }
+  hintTimer = setTimeout(function () {
+    el.className = 'fstat'; el.innerHTML = ''; el.title = '';
+  }, 4500);
+}
+function setScanBtn() { $('btnScan').innerHTML = sgScanned ? '↻ 重新扫描' : '开始扫描'; }
+
+/* ---------- 错误可见：任何脚本异常都显示在底部红条，不再白屏无提示 ---------- */
+function errShow(msg) {
+  var el = $('errBar');
+  if (!el) { return; }
+  el.style.display = 'block';
+  el.innerHTML = '加载项脚本出错：' + esc(msg);
+}
+
+/* ---------- 扫描：两段式（判定 → 页码），全程可中断，绝不长期占用 WPS ---------- */
+function closeScan() {
+  $('scanMask').style.display = 'none';
+  sgBusy = false;
+  $('scanCancel').innerHTML = '停止扫描';
+  $('scanTitle').innerHTML = '正在扫描全文…';
+  $('scanStage').innerHTML = '一次读取全文，大文档也不会卡住';
+  setScanBtn();
+  paint();
+}
+function doScan() {
+  if (sgBusy) { return; }
+  sgBusy = true; sgStop = false;
+  var num = $('scanNum'), fill = $('scanFill');
+  var mode = $('sgMode') ? $('sgMode').value : 'fast';
+  $('scanMask').style.display = 'block';
+  num.innerHTML = '0 / 0 段';
+  fill.style.width = '0%';
+  paint();
+  hint('info', '正在扫描全文…');
+
+  Convenient.scanSignaturesAsync(
+    function (cur, total) {
+      num.innerHTML = cur + ' / ' + total + ' 段';
+      fill.style.width = (total ? Math.round(cur / total * 100) : 100) + '%';
+    },
+    function (list) {
+      if (sgStop) { closeScan(); hint('warn', '已停止扫描，未更新清单。'); return; }
+      sgAll = list || [];
+      sgGone = {}; sgF = 'all'; sgSel = sgAll.length ? 0 : -1; sgScanned = true;
+      paint(); setScanBtn();
+      if (!sgAll.length) {
+        closeScan();
+        hint('done', '扫描完成，但没有找到签字 / 盖章位置。');
+        return;
+      }
+      /* 第二阶段：页码要触发 WPS 重分页，分批补算、可随时跳过 */
+      sgStop = false;
+      $('scanTitle').innerHTML = '正在计算页码…';
+      $('scanStage').innerHTML = '共 ' + sgAll.length + ' 处；较慢可点「跳过页码」';
+      $('scanCancel').innerHTML = '跳过页码';
+      fill.style.width = '0%';
+      Convenient.fillPagesAsync(
+        sgAll,
+        function (cur, total) {
+          num.innerHTML = '页码 ' + cur + ' / ' + total;
+          fill.style.width = (total ? Math.round(cur / total * 100) : 100) + '%';
+          paint();
+        },
+        function (list2, stopped) {
+          closeScan();
+          hint(stopped ? 'warn' : 'done', stopped
+            ? ('已跳过页码计算，清单 ' + sgAll.length + ' 处仍可正常定位 / 复制。')
+            : ('已扫描到 ' + sgAll.length + ' 处需要签字 / 盖章的位置。'));
+          paint();
+        },
+        function () { return sgStop; }
+      );
+    },
+    function () { return sgStop; },
+    { mode: mode }
+  );
+}
+
+/* ---------- 交互 ---------- */
+function noOf(i) {
+  var vis = visible(), n;
+  for (n = 0; n < vis.length; n++) { if (vis[n] === i) { return n + 1; } }
+  return 0;
+}
+function jumpTo(i) {
+  var it = sgAll[i];
+  if (!it) { return; }
+  sgSel = i; paint();
+  var ok = Convenient.gotoSignature(it);
+  hint(ok ? 'info' : 'warn', ok
+    ? ('已定位到第 ' + (it.p || '?') + ' 页（第' + noOf(i) + '处）')
+    : ('跳转失败，请手动翻到第 ' + (it.p || '?') + ' 页。'));
+}
+function step(dir) {
+  var vis = visible(), pos = -1, n;
+  if (!vis.length) { hint('warn', '当前筛选没有条目。'); return; }
+  for (n = 0; n < vis.length; n++) { if (vis[n] === sgSel) { pos = n; break; } }
+  pos = pos < 0 ? 0 : (pos + dir + vis.length) % vis.length;
+  jumpTo(vis[pos]);
+}
+function removeItem(i) {
+  var it = sgAll[i];
+  if (!it) { return; }
+  sgGone[i] = true;
+  var vis = visible();
+  if (i === sgSel) { sgSel = vis.length ? vis[0] : -1; }
+  paint();
+  hint('warn', '已移除 1 处（第 ' + (it.p || '?') + ' 页 ' + (SG_LABEL[it.t] || '签字') + '），重新扫描可恢复。');
+}
+function copyList() {
+  var vis = visible(), items = [], n;
+  if (!vis.length) { hint('warn', '当前筛选没有条目，没有可复制的内容。'); return; }
+  for (n = 0; n < vis.length; n++) { items.push(sgAll[vis[n]]); }
+  var ok = Convenient.copySignatureList(items);
+  hint(ok ? 'done' : 'warn', ok ? ('已复制 ' + vis.length + ' 处，可直接粘贴。') : '复制失败，请手动选中后复制。');
+}
+function back() { window.location.href = 'convenient.html'; }
+
+/* ---------- 初始化：进页面不自动扫描 ---------- */
+(function () {
+  $('seg').onclick = function (e) {
+    var t = e.target || window.event.srcElement;
+    while (t && t !== this && !(t.getAttribute && t.getAttribute('data-f'))) { t = t.parentNode; }
+    var f = t && t.getAttribute ? t.getAttribute('data-f') : null;
+    if (!f) { return; }
+    sgF = f;
+    var vis = visible();
+    sgSel = vis.length ? vis[0] : -1;
+    paint();
+  };
+  $('listBd').onclick = function (e) {
+    var t = e.target || window.event.srcElement;
+    var delBtn = null, pg = null, row = null;
+    while (t && t !== this) {
+      if (t.getAttribute) {
+        if (t.getAttribute('data-del') !== null) { delBtn = t; break; }
+        if (t.getAttribute('data-pg') !== null) { pg = t; break; }
+        if (t.getAttribute('data-i') !== null) { row = t; break; }
+      }
+      t = t.parentNode;
+    }
+    if (delBtn) { removeItem(parseInt(delBtn.getAttribute('data-del'), 10)); return; }
+    if (pg) { jumpTo(parseInt(pg.getAttribute('data-pg'), 10)); return; }
+    if (row) { jumpTo(parseInt(row.getAttribute('data-i'), 10)); }
+  };
+  $('btnPrev').onclick = function () { step(-1); };
+  $('btnNext').onclick = function () { step(1); };
+  $('btnCopy').onclick = copyList;
+  $('btnScan').onclick = doScan;
+  $('scanStop').onclick = function () { sgStop = true; };
+  $('scanCancel').onclick = function () { sgStop = true; };
+  $('btnBack').onclick = back;
+  $('btnBackTop').onclick = back;
+  document.onkeydown = function (e) {
+    e = e || window.event;
+    var tag = (e.target && e.target.tagName) || '';
+    if (/^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/i.test(tag)) { return; }
+    var k = e.keyCode || e.which;
+    if (k === 40 || k === 13) { step(1); }
+    else if (k === 38) { step(-1); }
+  };
+  paint();
+  setScanBtn();
+  hint('info', '点「开始扫描」，列出全文需要签字 / 盖章的位置。');
+})();
+</script>
+</body>
+</html>

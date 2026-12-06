@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script src="errbar.js"></script>
+<meta charset="UTF-8">
+<title>使用说明</title>
+<style>
+  body{font-family:"Microsoft YaHei",sans-serif;font-size:13px;margin:0;padding:16px;color:#333;line-height:1.7;}
+  h2{color:#2b579a;font-size:18px;margin:0 0 10px;}
+  h4{color:#2b579a;margin:14px 0 4px;}
+  ol,ul{margin:4px 0 4px 20px;padding:0;}
+  .warn{background:#fff4e5;border-left:4px solid #e67e22;padding:8px 12px;margin:10px 0;}
+  .tag{display:inline-block;background:#eef6ff;color:#2b579a;padding:1px 8px;border-radius:10px;font-size:12px;margin:2px;}
+</style>
+</head>
+<body>
+<h2>标书工具箱 · 使用说明</h2>
+
+<div class="warn">
+  <b>重要提示：</b>运行任何批量功能前，请先<b>另存一份文档备份</b>。批量修改不可撤销。<br>
+  同时建议<b>关闭 WPS 自动保存</b>，避免宏处理时自动保存导致卡顿或卡死。
+</div>
+
+<h4>安装方法</h4>
+<ol>
+  <li>WPS 文字 → 开发工具 → <b>JS加载项</b> → 添加（或"加载项管理"）</li>
+  <li>选择本加载项目录（含 index.html、main.js、ribbon.xml 的文件夹）</li>
+  <li>加载成功后，功能区出现<b>「标书工具箱」</b>选项卡</li>
+</ol>
+
+<h4>功能菜单</h4>
+<p>
+  <span class="tag">图片处理</span>
+  <span class="tag">表格处理</span>
+  <span class="tag">序号处理</span>
+  <span class="tag">格式清理</span>
+  <span class="tag">便捷功能</span>
+</p>
+<p>点击任一按钮会在右侧弹出对应面板，勾选选项后点按钮即可执行，结果会显示在面板底部。</p>
+
+<h4>常见问题</h4>
+<ul>
+  <li>灰度功能若提示不可用：用 WPS 菜单「图片工具 → 黑白/灰度」代替。</li>
+  <li>图片压缩：本工具给估算，实际压缩请用 WPS「图片工具 → 压缩图片」。</li>
+  <li>个别属性在部分 WPS 版本可能无效，工具已做容错，不影响其它功能。</li>
+</ul>
+
+<h4>说明</h4>
+<p>本加载项为免费开源实现，不联网、不上传、不存储任何文档数据。</p>
+</body>
+</html>

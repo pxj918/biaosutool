@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script src="errbar.js"></script>
+<meta charset="UTF-8">
+<title>文转表工具</title>
+<link rel="stylesheet" href="shell.css">
+<script src="../js/utils.js"></script>
+<script src="../js/WtzProcess.js"></script>
+<script src="common.js"></script>
+<script src="shell.js"></script>
+<style>
+.layout-card{border:1px solid #e3e8ef;border-radius:6px;padding:8px 10px;margin:6px 0;background:#fff;cursor:pointer}
+.layout-card:hover{border-color:#1f4e9c}
+.layout-card.sel{border-color:#1f4e9c;box-shadow:0 0 0 2px rgba(31,78,156,.1)}
+.layout-card .t{font-weight:bold;color:#1f4e9c}
+.layout-card .d{font-size:11px;color:#98a2b3;margin-top:3px;line-height:1.6}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <span class="logo">转</span><h1>文转表工具</h1><span class="ready">同学，早点下班！</span>
+</header>
+
+<div class="pin-top">
+  <div class="tip">按标题级别把选中内容转换成真实表格</div>
+  <div class="warn">⚠ 处理前请先另存备份。操作可 Ctrl+Z 撤销。</div>
+</div>
+
+<div class="scroll-area">
+
+  <div class="card">
+    <div class="card-hd">
+      <span class="card-ic">版</span>
+      <span class="card-tx"><span class="card-nm">排版方式</span><span class="card-sb">A 单列分组 / B 两列对照</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <div class="layout-card sel" data-layout="A"><div class="t">A 排版（单列分组）</div>
+        <div class="d">标题作表头行加底纹，正文按标题分组各占一行；"正文一行"模式连续正文合并为一格。</div></div>
+      <div class="layout-card" data-layout="B"><div class="t">B 排版（两列对照）</div>
+        <div class="d">表头跨两列；标题N进左列，标题N+1 与正文进右列。要求选区内同时含这两级标题。</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hd">
+      <span class="card-ic">设</span>
+      <span class="card-tx"><span class="card-nm">转换设置</span><span class="card-sb">起始标题级别 / 底纹 / 对齐 / 边框</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <div class="rw"><span class="lb">起始标题</span>
+        <select id="w-sl" class="w150">
+          <option value="1">标题 1</option><option value="2">标题 2</option><option value="3" selected>标题 3</option>
+          <option value="4">标题 4</option><option value="5">标题 5</option><option value="6">标题 6</option>
+        </select>
+        <span class="mini">级别 ≥ 此值的标题进表格</span>
+      </div>
+      <div class="rw" id="w-mode-row"><span class="lb">正文排列</span>
+        <select id="w-mode" class="w150">
+          <option value="multi">正文多行（每段一行）</option><option value="single">正文一行（合并为一格）</option>
+        </select>
+      </div>
+      <div class="rw"><span class="lb">表头底纹</span>
+        <span class="color-pick"><button type="button" class="swatch-btn" data-for="w-shade"><i style="background:#D9E2F3"></i></button>
+        <input type="color" id="w-shade" value="#D9E2F3" style="position:absolute;opacity:0;width:0;height:0;padding:0;border:0">
+        <span class="hex">#D9E2F3</span><span class="swatches" id="sw-w-shade"></span></span>
+      </div>
+      <div class="rw"><span class="lb">表头对齐</span><select id="w-align" class="w120"><option value="1">居中</option><option value="0">左</option><option value="2">右</option></select></div>
+      <div class="rw"><span class="lb">边框粗细</span><select id="w-bw" class="w120">
+        <option value="4">0.5 磅</option><option value="8" selected>1 磅</option><option value="12">1.5 磅</option></select></div>
+      <button type="button" class="card-run" onclick="doConvert()">开始转换</button>
+      <p class="hint">先在 WPS 文档中选中要转换的内容（含标题样式段落），回到此面板点转换。</p>
+    </div>
+  </div>
+
+</div>
+
+<div class="pin-bottom">
+  <div id="status"></div>
+</div>
+
+<script>
+document.getElementById('sw-w-shade').innerHTML = UI.chipsHTML('w-shade');
+var curLayout='A';
+(function(){
+  var cs=document.querySelectorAll('.layout-card');
+  for(var i=0;i<cs.length;i++){
+    (function(c){ c.onclick=function(){
+      for(var j=0;j<cs.length;j++) cs[j].className='layout-card';
+      c.className='layout-card sel'; curLayout=c.getAttribute('data-layout');
+      document.getElementById('w-mode-row').style.display=(curLayout==='A')?'flex':'none';
+    };})(cs[i]);
+  }
+})();
+function doConvert(){
+  var o={
+    sl:document.getElementById('w-sl').value,
+    mode:document.getElementById('w-mode').value,
+    shade:document.getElementById('w-shade').value,
+    hdrAlign:document.getElementById('w-align').value,
+    borderWidth:document.getElementById('w-bw').value,
+    borderColor:'#000000'
+  };
+  UI.busy(true);
+  UI.status('正在转换…','busy');
+  setTimeout(function(){
+    try{
+      var r = curLayout==='A' ? WtzProcess.layoutA(o) : WtzProcess.layoutB(o);
+      UI.busy(false);
+      if(r===false){ UI.clearStatus(); }
+    }catch(e){ UI.busy(false); UI.status('转换出错：'+(e.message||e),'err'); }
+  },30);
+}
+</script>
+</body>
+</html>

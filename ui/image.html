@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script src="errbar.js"></script>
+<meta charset="UTF-8">
+<title>图片批量处理</title>
+<link rel="stylesheet" href="common.css">
+<script src="../js/utils.js"></script>
+<script src="../js/ImageProcess.js"></script>
+<script src="../js/lib/jszip.min.js"></script>
+<script src="../js/docxUtils.js"></script>
+<script src="../js/ImgZip.js"></script>
+<script src="common.js"></script>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:"Microsoft YaHei",sans-serif;font-size:13px;color:#333;background:#eef1f5;display:flex;flex-direction:column;overflow:hidden}
+.pin-top{flex:none;background:#eef1f5;padding:10px;border-bottom:1px solid #dde3ec}
+.top{flex:none;height:46px;display:flex;align-items:center;gap:9px;padding:0 14px;background:#fff;border-bottom:1px solid #e3e8ef}
+.top .logo{width:24px;height:24px;border-radius:7px;color:#fff;background:linear-gradient(135deg,#3b7be0,#1f4e9c);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:bold}
+.top h1{margin:0;font-size:14px;font-weight:600;color:#20242b}
+.top .ready{margin-left:auto;font-size:11px;color:#8a94a6}
+.scope-row{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.scope-lb{font-size:11px;color:#98a2b3;flex:none}
+.page-row{display:flex;align-items:center;gap:5px;font-size:12px;color:#5a6b82;margin-bottom:7px}
+.mode-tip{font-size:11px;color:#98a2b3;line-height:1.5;margin:0 0 8px}
+.num{width:52px;text-align:center;border:1px solid #c9d2de;border-radius:4px;padding:3px 4px;font-size:12px;font-family:inherit}
+.num:focus{outline:none;border-color:#1f4e9c}
+.seg{display:flex;gap:2px;background:#e4e9f1;border-radius:7px;padding:2px;flex:1 1 auto;min-width:0}
+.seg-btn{flex:1 1 0;min-width:0;border:none;background:transparent;padding:5px 3px;font-size:12px;color:#5a6b82;border-radius:5px;cursor:pointer;font-family:inherit;white-space:nowrap;overflow:hidden}
+.seg-btn.active{background:#fff;color:#1f4e9c;font-weight:bold;box-shadow:0 1px 3px rgba(31,78,156,.18)}
+.ck-line{display:flex;align-items:center;gap:6px;font-size:12px;color:#5a6b82;cursor:pointer}
+.ck-line input{margin:0;flex:none}
+.scroll-area{flex:1 1 auto;overflow-y:auto;min-height:0;padding:10px}
+.card{background:#fff;border:1px solid #e3e8ef;border-radius:9px;margin-bottom:7px;overflow:hidden}
+.card-hd{display:flex;align-items:center;gap:9px;padding:9px 11px;cursor:pointer}
+.card-hd:hover{background:#f7f9fc}
+.card-ic{width:26px;height:26px;border-radius:7px;flex:none;display:flex;align-items:center;justify-content:center;background:#e8f0fb;color:#1f4e9c;font-size:13px;font-weight:bold}
+.card-tx{flex:1 1 auto;min-width:0}
+.card-nm{display:block;font-size:13px;font-weight:bold;color:#2b3a4f;line-height:1.3}
+.card-sb{display:block;font-size:11px;color:#7b8798;line-height:1.35;margin-top:1px}
+.card-tag{flex:none;font-size:11px;padding:1px 7px;border-radius:8px;background:#e8f7ee;color:#2e7d32;display:none}
+.card-cv{flex:none;color:#98a2b3}
+.card.open .card-bd{display:block}
+.card-bd{display:none;padding:10px 11px;border-top:1px solid #eef1f5}
+.rw{display:flex;align-items:center;gap:6px;margin-bottom:7px;font-size:12px;color:#5a6b82}
+.rw:last-child{margin-bottom:0}
+.lb{width:34px;flex:none;color:#7b8798}
+.fill{flex:1 1 auto;min-width:0;border:1px solid #c9d2de;border-radius:4px;padding:4px 6px;font-size:12px;font-family:inherit}
+.fill:focus{outline:none;border-color:#1f4e9c}
+.u{flex:none;font-size:11px;color:#98a2b3}
+.sel{flex:1 1 auto;min-width:0;border:1px solid #c9d2de;border-radius:4px;padding:4px 6px;font-size:12px;font-family:inherit;background:#fff}
+.hint{color:#98a2b3;font-size:11px;line-height:1.5;margin-top:7px}
+.warn-red{color:#b53b34}
+.swatches{display:flex;gap:3px;flex-wrap:wrap}
+.ck{width:16px;height:16px;border:1px solid #c9d2de;border-radius:3px;cursor:pointer;padding:0}
+.mini{border:1px solid #c9d2de;border-radius:4px;padding:4px 9px;font-size:11px;background:#f7f9fc;color:#5a6b82;cursor:pointer;font-family:inherit;white-space:nowrap}
+.pin-bottom{flex:none;background:#fff;border-top:1px solid #e3e8ef;padding:8px 10px 10px;box-shadow:0 -1px 5px rgba(31,78,156,.07)}
+.sum{font-size:11px;color:#98a2b3;line-height:1.4;margin-bottom:6px;min-height:16px}
+.sum b{color:#1f4e9c}
+.foot-row{display:flex;align-items:center;gap:8px}
+.bar{flex:1 1 auto;height:5px;background:#e4e9f1;border-radius:3px;overflow:hidden;display:none}
+.bar i{display:block;height:100%;background:#1f4e9c;width:0}
+.btn-reset{flex:none;padding:8px 15px;font-size:12px;border:1px solid #c9d2de;border-radius:6px;background:#f7f9fc;color:#5a6b82;cursor:pointer;font-family:inherit}
+.btn-run{flex:1 1 auto;padding:9px;font-size:13px;font-weight:bold;background:#1f4e9c;color:#fff;border:none;border-radius:6px;cursor:pointer;font-family:inherit}
+.btn-run:hover{background:#163c78}
+.btn-run:disabled,.btn-reset:disabled{opacity:.6;cursor:default}
+#status{display:none;font-size:11px;line-height:1.5;margin-bottom:6px;padding:5px 7px;border-radius:4px}
+#status.ok{display:block;background:#e8f7ee;color:#2e7d32}
+#status.err{display:block;background:#fdecea;color:#b53b34}
+#status.busy{display:block;background:#e8f0fb;color:#1f4e9c}
+.zip-stat{margin-top:8px;padding:9px 10px;border-radius:7px;background:#f5f7fa;border:1px solid #e8edf4;font-size:11px;color:#5a6b82;line-height:1.7;display:none}
+.zip-stat b{color:#1f4e9c}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <span class="logo">图</span>
+  <h1>图片批量处理</h1>
+  <span class="ready">配置后一次执行</span>
+</header>
+
+<div class="pin-top">
+  <div class="scope-row">
+    <span class="scope-lb">模式</span>
+    <div class="seg" id="modeSeg">
+      <button type="button" class="seg-btn active" data-v="appearance">外观调整</button>
+      <button type="button" class="seg-btn" data-v="zip">图片压缩</button>
+    </div>
+  </div>
+  <div class="mode-tip" id="modeTip">调整图片的尺寸、颜色、对齐与旋转，可指定处理范围。</div>
+
+  <div id="scopeBox">
+    <div class="scope-row">
+      <span class="scope-lb">范围</span>
+      <div class="seg" id="scopeSeg">
+        <button type="button" class="seg-btn active" data-v="all">整篇文档</button>
+        <button type="button" class="seg-btn" data-v="page">指定页</button>
+        <button type="button" class="seg-btn" data-v="sel">选中区域</button>
+      </div>
+    </div>
+    <div class="page-row" id="pageRow" style="display:none">
+      <span class="scope-lb">页码</span>
+      从 <input type="text" id="fromPage" class="num" value="1"> 页
+      到 <input type="text" id="toPage" class="num" value="1"> 页
+    </div>
+    <label class="ck-line"><input type="checkbox" id="skipTable" checked> 跳过表格内的图片</label>
+    <label class="ck-line" style="margin-top:7px"><input type="checkbox" id="convertInline" data-count="1"> 把浮动图片转为嵌入型</label>
+    <div class="hint">浮动图片需先转为嵌入型，才能参与尺寸、颜色与对齐处理。</div>
+  </div>
+</div>
+
+<div class="scroll-area">
+
+  <div class="card" data-name="尺寸" data-mode="appearance">
+    <div class="card-hd"><span class="card-ic">尺</span><span class="card-tx"><span class="card-nm">尺寸</span><span class="card-sb">设为页宽，或指定宽高</span></span><span class="card-tag"></span><span class="card-cv">▾</span></div>
+    <div class="card-bd">
+      <div class="seg" id="sizeSeg" data-count="1">
+        <button type="button" class="seg-btn active" data-v="none">不改变</button>
+        <button type="button" class="seg-btn" data-v="page">设为页宽</button>
+        <button type="button" class="seg-btn" data-v="wh">指定宽高</button>
+      </div>
+      <div id="sizePage" style="display:none"><div class="hint">宽度铺满页面可用宽度，高度按纵横比自动缩放。</div></div>
+      <div id="sizeWh" style="display:none">
+        <div class="rw" style="margin-top:9px"><span class="lb">宽度</span><input type="text" id="width" class="fill" placeholder="如：14"><span class="u">厘米</span></div>
+        <div class="rw"><span class="lb">高度</span><input type="text" id="height" class="fill" placeholder="锁定比例时自动计算" disabled><span class="u">厘米</span></div>
+        <div class="rw"><label class="ck-line"><input type="checkbox" id="lockRatio" checked> 锁定纵横比</label></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" data-name="颜色" data-mode="appearance">
+    <div class="card-hd"><span class="card-ic">色</span><span class="card-tx"><span class="card-nm">颜色</span><span class="card-sb">灰度化，或还原彩色</span></span><span class="card-tag"></span><span class="card-cv">▾</span></div>
+    <div class="card-bd">
+      <div class="seg" id="colorSeg" data-count="1">
+        <button type="button" class="seg-btn active" data-v="none">不改变</button>
+        <button type="button" class="seg-btn" data-v="gray">转灰度</button>
+        <button type="button" class="seg-btn" data-v="color">还原彩色</button>
+      </div>
+      <div class="hint">「转灰度」把彩色图片变黑白；「还原彩色」恢复图片原本色彩。</div>
+    </div>
+  </div>
+
+  <div class="card" data-name="对齐方式" data-mode="appearance">
+    <div class="card-hd"><span class="card-ic">齐</span><span class="card-tx"><span class="card-nm">对齐方式</span><span class="card-sb">图片所在段落的对齐</span></span><span class="card-tag"></span><span class="card-cv">▾</span></div>
+    <div class="card-bd">
+      <div class="seg" id="alignSeg" data-count="1">
+        <button type="button" class="seg-btn active" data-v="none">不改变</button>
+        <button type="button" class="seg-btn" data-v="0">左对齐</button>
+        <button type="button" class="seg-btn" data-v="1">居中</button>
+        <button type="button" class="seg-btn" data-v="2">右对齐</button>
+      </div>
+      <div class="hint">设置图片所在段落的对齐方式。</div>
+    </div>
+  </div>
+
+  <div class="card" data-name="图片边框" data-mode="appearance">
+    <div class="card-hd"><span class="card-ic">框</span><span class="card-tx"><span class="card-nm">图片边框</span><span class="card-sb">批量加边框、去边框</span></span><span class="card-tag"></span><span class="card-cv">▾</span></div>
+    <div class="card-bd">
+      <div class="seg" id="bdrSeg" data-count="1">
+        <button type="button" class="seg-btn active" data-v="none">不改变</button>
+        <button type="button" class="seg-btn" data-v="add">加边框</button>
+        <button type="button" class="seg-btn" data-v="remove">去掉边框</button>
+      </div>
+      <div id="bdrAdd" style="display:none">
+        <div class="rw" style="margin-top:9px"><span class="lb">线型</span><select id="bdrStyle" class="sel"><option value="1">实线</option><option value="2">长虚线</option><option value="3">点线</option><option value="4">点划线</option><option value="5">点点划线</option></select></div>
+        <div class="rw"><span class="lb">粗细</span><select id="bdrWeight" class="sel"><option value="0.5">0.5 磅</option><option value="0.75" selected>0.75 磅</option><option value="1">1 磅</option><option value="1.5">1.5 磅</option><option value="2.25">2.25 磅</option><option value="3">3 磅</option></select></div>
+        <div class="rw"><span class="lb">颜色</span><input type="color" id="bdrColor" value="#000000" style="width:34px;height:24px;padding:1px;border:1px solid #c9d2de;border-radius:4px;background:#fff"><span class="swatches" id="bdrChips"></span></div>
+      </div>
+      <div id="bdrRemove" style="display:none"><div class="hint">把图片上已有的边框线全部去掉。</div></div>
+    </div>
+  </div>
+
+  <div class="card" data-name="旋转图片" data-mode="appearance">
+    <div class="card-hd"><span class="card-ic">转</span><span class="card-tx"><span class="card-nm">旋转图片</span><span class="card-sb">向左 / 向右旋转 90°</span></span><span class="card-tag"></span><span class="card-cv">▾</span></div>
+    <div class="card-bd">
+      <div class="seg" id="rotSeg" data-count="1">
+        <button type="button" class="seg-btn active" data-v="none">不改变</button>
+        <button type="button" class="seg-btn" data-v="left">向左旋转 90°</button>
+        <button type="button" class="seg-btn" data-v="right">向右旋转 90°</button>
+      </div>
+      <div class="hint">每执行一次，范围内每张图片转 90°，可重复执行叠加。</div>
+      <div class="hint warn-red">旋转无法用 Ctrl+Z 撤销，需要还原时请反方向旋转复原。</div>
+    </div>
+  </div>
+
+  <div class="card" data-name="样式替换" data-mode="appearance">
+    <div class="card-hd"><span class="card-ic">样</span><span class="card-tx"><span class="card-nm">样式替换</span><span class="card-sb">把图片所在段落替换为指定样式</span></span><span class="card-tag"></span><span class="card-cv">▾</span></div>
+    <div class="card-bd">
+      <div class="rw"><span class="lb">样式</span><select id="picStyleSelect" class="sel"><option value="">（不替换样式，点「刷新样式」载入）</option></select><button type="button" class="mini" id="btnRefreshStyles">刷新样式</button></div>
+    </div>
+  </div>
+
+  <div class="card" data-name="图片压缩" data-mode="zip">
+    <div class="card-hd"><span class="card-ic">压</span><span class="card-tx"><span class="card-nm">图片压缩</span><span class="card-sb">重新编码 docx 内图片，直接替换</span></span><span class="card-tag"></span><span class="card-cv">▾</span></div>
+    <div class="card-bd">
+      <div class="scope-lb" style="margin-bottom:5px">压缩强度</div>
+      <div class="seg" id="zipSeg" data-count="1">
+        <button type="button" class="seg-btn active" data-v="none">不压缩</button>
+        <button type="button" class="seg-btn" data-v="light">轻度</button>
+        <button type="button" class="seg-btn" data-v="std">标准</button>
+        <button type="button" class="seg-btn" data-v="max">极限</button>
+      </div>
+      <div class="hint" id="zipMeta">不压缩，保持图片原样</div>
+      <label class="ck-line" style="margin-top:9px"><input type="checkbox" id="zipSkipSmall" checked> 跳过小于 100 KB 的图片</label>
+      <button type="button" class="mini" id="btnZipScan" style="display:block;width:100%;margin-top:9px;padding:7px">统计图片 · 估算三档效果</button>
+      <div class="zip-stat" id="zipStat"></div>
+      <div class="hint">仅支持已保存到磁盘的 .docx；压缩会替换文档内图片，请先另存备份。</div>
+    </div>
+  </div>
+
+</div>
+
+<div class="pin-bottom">
+  <div class="sum" id="sum">尚未启用任何功能</div>
+  <div id="status"></div>
+  <div class="foot-row">
+    <div class="bar" id="bar"><i id="barFill"></i></div>
+    <button type="button" class="btn-reset" id="btnReset">重置</button>
+    <button type="button" class="btn-run" id="btnStart">开始执行</button>
+  </div>
+</div>
+
+<script>
+var RUNNING = false;
+var zipPlan = null;
+var zipLevel = 'none';
+
+function appMode(){ return segValue('modeSeg') || 'appearance'; }
+function segValue(id){
+  var box = document.getElementById(id);
+  if(!box) return '';
+  var btn = box.querySelector('.seg-btn.active');
+  return btn ? (btn.getAttribute('data-v') || '') : '';
+}
+function setSeg(id,v){
+  var box = document.getElementById(id);
+  if(!box) return;
+  var btns = box.querySelectorAll('.seg-btn');
+  for(var i=0;i<btns.length;i++) btns[i].className = 'seg-btn' + (btns[i].getAttribute('data-v') === v ? ' active' : '');
+}
+function initSeg(id,cb){
+  var box = document.getElementById(id);
+  if(!box) return;
+  var btns = box.querySelectorAll('.seg-btn');
+  for(var i=0;i<btns.length;i++){
+    (function(btn){
+      btn.onclick = function(){
+        for(var j=0;j<btns.length;j++) btns[j].className = 'seg-btn' + (btns[j] === btn ? ' active' : '');
+        if(cb) cb(btn.getAttribute('data-v'));
+        refreshUI();
+      };
+    })(btns[i]);
+  }
+}
+function initCards(){
+  var cards = document.querySelectorAll('.card');
+  for(var i=0;i<cards.length;i++){
+    (function(card){
+      var hd = card.querySelector('.card-hd');
+      if(hd) hd.onclick = function(){ card.className = card.className.indexOf(' open') >= 0 ? card.className.replace(' open','') : card.className + ' open'; };
+    })(cards[i]);
+  }
+  var zc = document.querySelector('.card[data-name="图片压缩"]');
+  if(zc && zc.className.indexOf(' open') < 0) zc.className += ' open';
+}
+function syncMode(){
+  var mode = appMode();
+  var cards = document.querySelectorAll('.card[data-mode]');
+  for(var i=0;i<cards.length;i++) cards[i].style.display = (cards[i].getAttribute('data-mode') === mode) ? '' : 'none';
+  var sb = document.getElementById('scopeBox');
+  if(sb) sb.style.display = (mode === 'appearance') ? 'block' : 'none';
+  var tip = document.getElementById('modeTip');
+  if(tip) tip.innerHTML = (mode === 'zip') ? '直接替换文档中的图片，只处理嵌入型图片。' : '调整图片的尺寸、颜色、对齐与旋转，可指定处理范围。';
+  var run = document.getElementById('btnStart');
+  if(run) run.innerHTML = (mode === 'zip') ? '开始压缩' : '开始执行';
+}
+function syncSize(){
+  var v = segValue('sizeSeg');
+  document.getElementById('sizePage').style.display = (v === 'page') ? 'block' : 'none';
+  document.getElementById('sizeWh').style.display = (v === 'wh') ? 'block' : 'none';
+  document.getElementById('height').disabled = document.getElementById('lockRatio').checked;
+  document.getElementById('pageRow').style.display = (segValue('scopeSeg') === 'page' && appMode() === 'appearance') ? 'flex' : 'none';
+}
+function syncBorder(){
+  var v = segValue('bdrSeg');
+  document.getElementById('bdrAdd').style.display = (v === 'add') ? 'block' : 'none';
+  document.getElementById('bdrRemove').style.display = (v === 'remove') ? 'block' : 'none';
+}
+function syncZipMeta(){
+  var m = {none:'不压缩，保持图片原样',light:'轻度：长边 ≤2200px，质量 85',std:'标准：长边 ≤1600px，质量 75',max:'极限：长边 ≤1100px，质量 60'};
+  var el = document.getElementById('zipMeta');
+  if(el) el.innerHTML = m[zipLevel] || m.none;
+}
+function cardCount(card){
+  if(card.getAttribute('data-name') === '样式替换'){
+    var ss = document.getElementById('picStyleSelect');
+    return (ss && String(ss.value || '')) ? 1 : 0;
+  }
+  var n = 0;
+  var segs = card.querySelectorAll('.seg[data-count]');
+  for(var i=0;i<segs.length;i++){
+    var a = segs[i].querySelector('.seg-btn.active');
+    if(a && a.getAttribute('data-v') !== 'none') n++;
+  }
+  var cbs = card.querySelectorAll('input[type=checkbox][data-count]');
+  for(var j=0;j<cbs.length;j++) if(cbs[j].checked) n++;
+  return n;
+}
+function updateBadges(){
+  var mode = appMode();
+  var cards = document.querySelectorAll('.card[data-name]');
+  var on = [];
+  for(var i=0;i<cards.length;i++){
+    var card = cards[i];
+    if((card.getAttribute('data-mode') || 'appearance') !== mode) continue;
+    var n = cardCount(card);
+    var tag = card.querySelector('.card-tag');
+    if(tag){ tag.style.display = n > 0 ? '' : 'none'; tag.innerHTML = n > 1 ? (n + ' 项') : '已设置'; }
+    if(n > 0) on.push(card.getAttribute('data-name'));
+  }
+  var ci = document.getElementById('convertInline');
+  if(ci && ci.checked && mode === 'appearance') on.push('浮动图转嵌入型');
+  var sum = document.getElementById('sum');
+  if(sum) sum.innerHTML = on.length ? ('已启用 <b>' + on.length + '</b> 项 · ' + on.join('、')) : '尚未启用任何功能';
+}
+function refreshUI(){ syncMode(); syncSize(); syncBorder(); syncZipMeta(); updateBadges(); }
+
+function readPlan(){
+  return {
+    scope: segValue('scopeSeg'),
+    from: document.getElementById('fromPage').value,
+    to: document.getElementById('toPage').value,
+    skipTable: document.getElementById('skipTable').checked,
+    floatToInline: document.getElementById('convertInline').checked,
+    sizeMode: segValue('sizeSeg'),
+    width: document.getElementById('width').value,
+    height: document.getElementById('height').value,
+    lockRatio: document.getElementById('lockRatio').checked,
+    colorMode: segValue('colorSeg'),
+    alignMode: segValue('alignSeg'),
+    borderMode: segValue('bdrSeg'),
+    borderStyle: document.getElementById('bdrStyle').value,
+    borderWeight: document.getElementById('bdrWeight').value,
+    borderColor: document.getElementById('bdrColor').value,
+    rotMode: segValue('rotSeg'),
+    style: document.getElementById('picStyleSelect').value
+  };
+}
+function loadStyles(){
+  var sel = document.getElementById('picStyleSelect');
+  var list = [];
+  try{
+    var doc = wps.WpsApplication().ActiveDocument;
+    var styles = doc.Styles;
+    for(var i=1;i<=styles.Count;i++){
+      var s=null; try{s=styles.Item(i);}catch(e){continue;}
+      var ty=0; try{ty=parseInt(s.Type,10)||0;}catch(e2){}
+      if(ty===2||ty===3||ty===4) continue;
+      var nm=''; try{nm=String(s.NameLocal||s.Name||'');}catch(e3){}
+      if(nm && list.indexOf(nm)<0) list.push(nm);
+    }
+  }catch(e){}
+  sel.innerHTML='<option value="">（不替换样式）</option>';
+  for(var j=0;j<list.length;j++){
+    var op=document.createElement('option'); op.value=list[j]; op.text=list[j]; sel.appendChild(op);
+  }
+  UI.status(list.length ? ('已读取 '+list.length+' 个段落样式。') : '未能读取样式，请先在文档中建好样式。', list.length?'ok':'err');
+  refreshUI();
+}
+
+/* ---------- 压缩：只读统计 + 统一执行 ---------- */
+function renderZipStat(plan){
+  var box = document.getElementById('zipStat');
+  if(!plan || !plan.ok){ box.innerHTML = (plan && plan.error) ? plan.error : '统计失败。'; box.style.display='block'; return; }
+  var base = plan.base || {}, totals = plan.totals || {};
+  var h = '<div>文档图片 <b>'+(base.count||0)+'</b> 张，可压缩 <b>'+(base.inScope||0)+'</b> 张，原始体积 <b>'+ImgZip.fmtSize(totals.orig||0)+'</b></div>';
+  var levels = plan.levels || {};
+  for(var i=0;i<ImgZip.LEVEL_KEYS.length;i++){
+    var k = ImgZip.LEVEL_KEYS[i], lv = ImgZip.LEVELS[k], sz = levels[k];
+    var txt = '—';
+    if(sz && sz.bytes !== undefined) txt = ImgZip.fmtSize(sz.bytes)+'（省 '+(sz.pct||0)+'%）';
+    h += '<div>'+lv.name+' → '+txt+(k===zipLevel?' ◀当前':'')+'</div>';
+  }
+  var skip = ImgZip.buildSkipReason(plan.skipped);
+  if(skip) h += '<div style="color:#98a2b3">'+skip+'</div>';
+  box.innerHTML = h; box.style.display = 'block';
+}
+function doZipScan(){
+  if(RUNNING) return;
+  var app=null; try{app=wps.WpsApplication();}catch(e){}
+  if(!app){ UI.status('无法连接 WPS 应用。','err'); return; }
+  RUNNING=true;
+  var b=document.getElementById('btnStart'); if(b) b.disabled=true;
+  var r=document.getElementById('btnReset'); if(r) r.disabled=true;
+  var scanBtn=document.getElementById('btnZipScan'); if(scanBtn) scanBtn.disabled=true;
+  UI.busy(true); UI.freeze(true); UI.progress(0,100);
+  UI.status('正在读取文档并统计图片…','busy');
+  zipPlan=null;
+  function endScan(){
+    var sb=document.getElementById('btnZipScan'); if(sb) sb.disabled=false;
+    doneRun();
+  }
+  setTimeout(function(){
+    try{
+      var skipKB = parseInt(document.getElementById('zipSkipSmall').checked ? 100 : 0, 10);
+      var p = ImgZip.scan(app, function(t){ UI.status(t||'正在统计…','busy'); }, {skipSmallKB:skipKB});
+      p.then(function(plan){
+        UI.freeze(false); UI.busy(false); UI.progress(100,100);
+        if(!plan || !plan.ok){ UI.status((plan&&plan.error)||'统计失败。','err'); endScan(); return; }
+        zipPlan = plan; renderZipStat(plan);
+        UI.status('统计完成，请选择档位后点「开始压缩」。','ok'); endScan();
+      },function(err){
+        UI.freeze(false); UI.busy(false);
+        UI.status('统计出错：'+((err&&err.message)||err),'err'); endScan();
+      });
+    }catch(e){ UI.freeze(false); UI.busy(false); UI.status('统计出错：'+(e.message||e),'err'); endScan(); }
+  },30);
+}
+function doZip(){
+  if(zipLevel === 'none' || !zipLevel){ UI.status('请先选择压缩强度（轻度 / 标准 / 极限）。','err'); doneRun(); return; }
+  if(!zipPlan){ UI.status('请先点「统计图片 · 估算三档效果」。','err'); doneRun(); return; }
+  var app=null; try{app=wps.WpsApplication();}catch(e){}
+  UI.busy(true); UI.freeze(true); UI.progress(0,100);
+  UI.status('正在压缩并替换图片…','busy');
+  try{
+    var p = ImgZip.apply(app,zipPlan,zipLevel,function(t){ UI.status(t||'正在压缩…','busy'); });
+    p.then(function(r){
+      UI.freeze(false); UI.busy(false); UI.progress(100,100);
+      if(!r || !r.ok){ UI.status((r&&r.error)||'压缩失败。','err'); doneRun(); return; }
+      var msg='压缩完成（'+(r.level||zipLevel)+'）：替换 '+(r.replaced||0)+' 张';
+      if(r.failed>0) msg+='，失败 '+r.failed+' 张';
+      UI.status(msg+'。','ok');
+      zipPlan=null; document.getElementById('zipStat').style.display='none';
+      doneRun();
+    },function(err){
+      UI.freeze(false); UI.busy(false);
+      UI.status('压缩出错：'+((err&&err.message)||err),'err'); doneRun();
+    });
+  }catch(e){ UI.freeze(false); UI.busy(false); UI.status('压缩出错：'+(e.message||e),'err'); doneRun(); }
+}
+function doneRun(){
+  RUNNING=false;
+  var b=document.getElementById('btnStart'); if(b) b.disabled=false;
+  var r=document.getElementById('btnReset'); if(r) r.disabled=false;
+}
+function execute(){
+  if(RUNNING) return;
+  RUNNING=true;
+  var b=document.getElementById('btnStart'); if(b) b.disabled=true;
+  var r=document.getElementById('btnReset'); if(r) r.disabled=true;
+  UI.clearStatus();
+  setTimeout(function(){
+    if(appMode() === 'zip'){ doZip(); return; }
+    var plan = readPlan();
+    try{
+      ImageProcess.runPlan(plan, function(n,total){ doneRun(); });
+    }catch(e){ UI.status('处理失败：'+(e.message||e),'err'); doneRun(); }
+  },30);
+}
+function resetAll(){
+  setSeg('scopeSeg','all'); setSeg('sizeSeg','none'); setSeg('colorSeg','none');
+  setSeg('alignSeg','none'); setSeg('bdrSeg','none'); setSeg('rotSeg','none');
+  setSeg('zipSeg','none'); zipLevel='none'; zipPlan=null;
+  document.getElementById('fromPage').value='1';
+  document.getElementById('toPage').value='1';
+  document.getElementById('width').value='';
+  document.getElementById('height').value='';
+  document.getElementById('lockRatio').checked=true;
+  document.getElementById('skipTable').checked=true;
+  document.getElementById('convertInline').checked=false;
+  document.getElementById('zipSkipSmall').checked=true;
+  document.getElementById('picStyleSelect').value='';
+  document.getElementById('bdrColor').value='#000000';
+  document.getElementById('zipStat').style.display='none';
+  UI.clearStatus(); UI.hideProgress();
+  refreshUI();
+}
+
+function initChips(){
+  // 与收费版一致：白/黑/灰/深红/红/蓝/绿/橙/黄 九色便捷色板
+  var colors=[['黑色','#000000'],['白色','#FFFFFF'],['灰色','#808080'],['深红','#C00000'],['红色','#FF0000'],['蓝色','#0070C0'],['绿色','#00B050'],['橙色','#FFC000'],['黄色','#FFFF00']];
+  var box=document.getElementById('bdrChips');
+  var chips=[];
+  for(var i=0;i<colors.length;i++){
+    var b=document.createElement('button'); b.type='button'; b.className='ck';
+    b.style.background=colors[i][1]; b.title=colors[i][1]+' '+colors[i][0];
+    b.setAttribute('data-hex',colors[i][1]);
+    (function(hex){
+      b.onclick=function(){
+        document.getElementById('bdrColor').value=hex;
+        markBdrChip(hex);
+        if(typeof refreshUI==='function') refreshUI();
+      };
+    })(colors[i][1]);
+    chips.push(b); box.appendChild(b);
+  }
+  // 原生取色器改色后，同步高亮匹配的色块（没有匹配则全部取消高亮）
+  var inp=document.getElementById('bdrColor');
+  if(inp) inp.onchange=function(){ markBdrChip(this.value); if(typeof refreshUI==='function') refreshUI(); };
+  markBdrChip(inp?inp.value:null);
+}
+function markBdrChip(hex){
+  var box=document.getElementById('bdrChips'); if(!box) return;
+  var bs=box.querySelectorAll('.ck'), up=String(hex||'').toUpperCase();
+  for(var i=0;i<bs.length;i++){
+    var h=(bs[i].getAttribute('data-hex')||'').toUpperCase();
+    bs[i].style.outline=(h && h===up)?('2px solid #1f4e9c'):'none';
+    bs[i].style.outlineOffset=(h && h===up)?'1px':'0';
+  }
+}
+
+initSeg('modeSeg');
+initSeg('scopeSeg');
+initSeg('sizeSeg');
+initSeg('colorSeg');
+initSeg('alignSeg');
+initSeg('bdrSeg');
+initSeg('rotSeg');
+initSeg('zipSeg',function(v){ zipLevel=v; });
+initCards(); initChips();
+document.getElementById('lockRatio').onchange=refreshUI;
+document.getElementById('picStyleSelect').onchange=refreshUI;
+document.getElementById('btnRefreshStyles').onclick=loadStyles;
+document.getElementById('btnZipScan').onclick=doZipScan;
+document.getElementById('btnStart').onclick=execute;
+document.getElementById('btnReset').onclick=function(){ if(RUNNING) return; resetAll(); };
+refreshUI();
+</script>
+</body>
+</html>

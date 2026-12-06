@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script src="errbar.js"></script>
+<meta charset="UTF-8">
+<title>批量导出</title>
+<link rel="stylesheet" href="shell.css">
+<script src="../js/utils.js"></script>
+<script src="../js/ExportProcess.js"></script>
+<script src="common.js"></script>
+<script src="shell.js"></script>
+<style>
+/* 模式按钮（收费版顶部三宫格） */
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.mode-btn{border:1px solid #dbe3ee;background:#fff;border-radius:8px;padding:10px 3px;text-align:center;cursor:pointer;font-family:inherit;color:#5a6b82}
+.mode-btn .mi{display:block;font-size:17px;line-height:1.2;color:#7b8aa0}
+.mode-btn .mt{display:block;font-size:11px;margin-top:3px}
+.mode-btn.active{border-color:#1f4e9c;background:#eef4fd;color:#1f4e9c;box-shadow:inset 0 0 0 1px #1f4e9c}
+.mode-btn.active .mi{color:#1f4e9c}
+/* 步骤区标题 */
+.sec-hd{display:flex;align-items:center;gap:7px;margin:2px 0 8px}
+.sec-no{width:19px;height:19px;border-radius:50%;background:#1f4e9c;color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;flex:none}
+.sec-nm{font-size:13px;font-weight:bold;color:#2b3a4f}
+.sec-x{margin-left:auto;font-size:11px;color:#98a2b3}
+/* 空态虚线框 */
+.empty{border:1px dashed #c9d2de;border-radius:6px;background:#fafcff;padding:18px 12px;text-align:center;color:#8a94a6;font-size:11px;line-height:1.7}
+.empty .ei{font-size:20px;color:#b6c2d2;line-height:1;display:block;margin-bottom:5px}
+/* 输出目录行 */
+.dir-row{display:flex;gap:5px;align-items:center}
+.dir-row input{flex:1 1 auto;min-width:0}
+/* 开关行 */
+.srow{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.srow .st{flex:1 1 auto;min-width:0}
+.srow .st b{display:block;font-size:12px;color:#3b4c63;font-weight:normal}
+.srow .st span{display:block;font-size:11px;color:#98a2b3;margin-top:2px}
+.sw{position:relative;width:34px;height:18px;border-radius:9px;background:#cdd5e0;cursor:pointer;flex:none}
+.sw i{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}
+.sw.on{background:#1f4e9c}
+.sw.on i{left:18px}
+/* 字段行 */
+.frow{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:12px;color:#5a6b82}
+.frow .lb{width:72px;flex:none;color:#7b8798}
+.frow input[type=text]{flex:1 1 auto;min-width:0}
+.suffix{font-size:11px;color:#98a2b3;flex:none}
+.out-line{font-size:11px;color:#7b8798;margin-top:10px;padding-top:8px;border-top:1px dashed #e3e8ef}
+.out-line b{color:#1f4e9c;font-weight:normal}
+/* 拆分文档卡片（收费版布局） */
+.sp-card{border:1px solid #dbe3ee;border-radius:7px;background:#fff;padding:11px 11px 6px}
+.sp-line{display:flex;align-items:center;gap:8px;min-height:38px;border-bottom:1px dashed #e6ebf2;padding-bottom:9px;margin-bottom:9px}
+.sp-line:last-child{border-bottom:0;margin-bottom:0}
+.sp-desc{flex:1 1 auto;min-width:0;font-size:12px;color:#3b4c63;line-height:1.6}
+.sp-desc b{font-weight:normal;font-size:12px;color:#2b3a4f}
+.sp-desc span{font-size:11px;color:#98a2b3}
+.sp-lv-line{align-items:center}
+.lv-btns{display:flex;gap:5px}
+.lv-btns .lv{width:30px;height:30px;border:1px solid #dbe3ee;border-radius:6px;background:#f5f7fa;color:#7b8798;font-size:13px;cursor:pointer;font-family:inherit}
+.lv-btns .lv.active{background:#1f4e9c;border-color:#1f4e9c;color:#fff;font-weight:bold}
+.lv-btns .lv:disabled{opacity:.45;cursor:not-allowed}
+.sp-count{font-size:11px;color:#2f7a4d;background:#eef9f2;border-radius:4px;padding:5px 8px;margin-top:2px}
+/* 导出 PDF：范围分段按钮 */
+.seg3{display:flex;border:1px solid #dbe3ee;border-radius:7px;overflow:hidden;background:#fff}
+.seg3 button{flex:1 1 0;min-width:0;border:0;border-right:1px solid #dbe3ee;background:#fff;color:#5a6b82;font-size:11px;padding:9px 2px;cursor:pointer;font-family:inherit;white-space:nowrap}
+.seg3 button:last-child{border-right:0}
+.seg3 button.on{background:#1f4e9c;color:#fff;font-weight:bold}
+/* 导出 PDF：文档信息行 */
+.doc-card{border:1px solid #dbe3ee;border-radius:7px;background:#fafcff;padding:10px 11px;margin-top:10px}
+.doc-card .ibig{font-size:13px;color:#2b3a4f;font-weight:bold;word-break:break-all;line-height:1.5}
+.doc-card .isub{font-size:11px;color:#98a2b3;margin-top:3px;word-break:break-all;line-height:1.5}
+.doc-card .ibig.bad{color:#c0392b}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <span class="logo">出</span><h1>批量导出</h1><span class="ready">同学，早点下班！</span>
+</header>
+
+<div class="pin-top">
+  <div class="modes" id="modes">
+    <button type="button" class="mode-btn active" data-m="page"><span class="mi">▤</span><span class="mt">导出选中页</span></button>
+    <button type="button" class="mode-btn" data-m="split"><span class="mi">▦</span><span class="mt">拆分文档</span></button>
+    <button type="button" class="mode-btn" data-m="pdf"><span class="mi">▣</span><span class="mt">导出 PDF</span></button>
+  </div>
+</div>
+
+<div class="scroll-area" id="work">
+
+  <!-- ============ 导出选中页 ============ -->
+  <div class="panel" id="panelPage">
+    <div class="sec-hd"><span class="sec-no">1</span><span class="sec-nm">当前选中内容</span><span class="sec-x" id="pageSelState">未读取</span></div>
+    <div class="empty" id="pageEmpty"><span class="ei">↓</span>还没有读取选区 —— 在文档里选中要导出的内容，<br>再点下面的按钮读取。</div>
+    <div id="pageSelInfo" class="hint" style="display:none"></div>
+    <button type="button" class="card-run" id="btnReadSel" onclick="readSel()">读取当前选区</button>
+
+    <div class="sec-hd" style="margin-top:16px"><span class="sec-no">2</span><span class="sec-nm">导出设置</span></div>
+    <div class="frow"><span class="lb">输出文件夹</span>
+      <span class="dir-row"><input type="text" id="se-dir" placeholder="如 D:\导出"><button type="button" class="btn sm alt" onclick="pickDir('se-dir')">选择…</button></span>
+    </div>
+    <div class="frow"><span class="lb">文件名</span><input type="text" id="se-name" placeholder="留空则自动命名"><span class="suffix">.docx</span></div>
+    <div class="srow" style="margin-top:12px">
+      <span class="st"><b>导出后打开文件</b><span>导出完成后用 WPS 打开生成的文件，便于核对</span></span>
+      <input type="checkbox" id="se-openChk" style="display:none">
+      <span class="sw" id="se-openSw" onclick="toggleSw('se-openChk','se-openSw')"><i></i></span>
+    </div>
+    <div class="out-line">输出到：<b id="pageOut">—</b></div>
+    <button type="button" id="btnPageStart" style="display:none" onclick="doSel()">导出</button>
+  </div>
+
+  <!-- ============ 拆分文档（收费版布局） ============ -->
+  <div class="panel" id="panelSplit" hidden>
+    <div class="sec-hd"><span class="sec-no">1</span><span class="sec-nm">按标题级别拆分</span></div>
+    <div class="sp-card">
+      <div class="sp-line">
+        <span class="sp-desc"><b>识别标题级别</b><br><span id="scanHint">按段落大纲级别识别：大纲级别 1 就是标题 1</span></span>
+        <button type="button" class="btn sm alt" id="btnDiag" onclick="diagSplit()" style="margin-right:5px">诊断</button>
+        <button type="button" class="btn sm alt" id="btnDetectLv" onclick="detLv()">识别</button>
+      </div>
+      <div class="sp-line sp-lv-line">
+        <span class="sp-desc">按标题级别拆分</span>
+        <span class="lv-btns" id="sp-levels">
+          <button type="button" class="lv active" data-lv="1">1</button>
+          <button type="button" class="lv" data-lv="2">2</button>
+          <button type="button" class="lv" data-lv="3">3</button>
+          <button type="button" class="lv" data-lv="4">4</button>
+          <button type="button" class="lv" data-lv="5">5</button>
+          <button type="button" class="lv" data-lv="6">6</button>
+        </span>
+      </div>
+      <div id="splitInfo" class="sp-count" style="display:none"></div>
+    </div>
+
+    <div class="sec-hd" style="margin-top:16px"><span class="sec-no">2</span><span class="sec-nm">输出设置</span></div>
+    <div class="sp-card">
+      <div class="frow"><span class="lb">输出文件夹</span>
+        <span class="dir-row"><input type="text" id="sp-dir" placeholder="选择导出文件夹"><button type="button" class="btn sm alt" onclick="pickDir('sp-dir')">选择…</button></span>
+      </div>
+      <div class="out-line">输出到：<b id="splitOut">—</b></div>
+    </div>
+    <button type="button" id="btnSplitStart" style="display:none" onclick="doSplit()">开始拆分</button>
+  </div>
+
+  <!-- ============ 导出 PDF ============ -->
+  <div class="panel" id="panelPdf" hidden>
+    <div class="sec-hd"><span class="sec-no">1</span><span class="sec-nm">导出范围</span></div>
+    <div class="seg3" id="pd-scope">
+      <button type="button" class="on" data-s="all" onclick="setPdfScope('all')">整篇文档</button>
+      <button type="button" data-s="byHeading" onclick="setPdfScope('byHeading')">按标题级别</button>
+      <button type="button" data-s="sel" onclick="setPdfScope('sel')">选中的内容</button>
+    </div>
+
+    <!-- 整篇文档 / 选中的内容：文档状态行 -->
+    <div class="doc-card" id="pdfDocRow">
+      <div style="display:flex;gap:8px;align-items:flex-start">
+        <div style="flex:1 1 auto;min-width:0">
+          <div class="ibig" id="pdfBig">当前文档</div>
+          <div class="isub" id="pdfSub">点「刷新」读取当前文档名</div>
+        </div>
+        <button type="button" class="btn sm alt" id="btnPdfRefresh" onclick="refreshPdfDoc()">刷新</button>
+      </div>
+    </div>
+
+    <!-- 按标题级别：识别 + 1~6 数字按钮 -->
+    <div id="pd-level-box" style="display:none;margin-top:10px">
+      <div class="sp-card">
+        <div class="sp-line">
+          <div class="sp-desc"><b>按标题级别拆分导出</b><br><span>按段落大纲级别识别：大纲级别 1 就是标题 1，每个同级标题导出一个 PDF</span></div>
+          <button type="button" class="btn sm" id="btnPdfScan" onclick="pdfScanLv()">识别</button>
+        </div>
+        <div class="sp-line sp-lv-line">
+          <div class="sp-desc"><b>按标题级别导出</b><br><span id="pdfScanHint">按段落大纲级别识别：大纲级别 1 就是标题 1</span></div>
+          <div class="lv-btns" id="pdf-levels">
+            <button type="button" class="lv" data-lv="1" onclick="setPdfLevel(1)">1</button>
+            <button type="button" class="lv" data-lv="2" onclick="setPdfLevel(2)">2</button>
+            <button type="button" class="lv" data-lv="3" onclick="setPdfLevel(3)">3</button>
+            <button type="button" class="lv" data-lv="4" onclick="setPdfLevel(4)">4</button>
+            <button type="button" class="lv" data-lv="5" onclick="setPdfLevel(5)">5</button>
+            <button type="button" class="lv" data-lv="6" onclick="setPdfLevel(6)">6</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 选中的内容：读取选区 -->
+    <div id="pd-sel-box" style="display:none;margin-top:10px">
+      <div class="empty" id="pd-sel-empty"><span class="ei">↓</span>还没有读取选区 —— 在文档里<b>选中要导出的内容</b>，<br>再点下面的按钮读取。</div>
+      <div id="pd-sel-info" class="hint" style="display:none"></div>
+      <button type="button" class="card-run" id="btnPdfReadSel" onclick="pdfReadSel()">读取当前选区</button>
+    </div>
+
+    <div class="sec-hd" style="margin-top:16px"><span class="sec-no">2</span><span class="sec-nm">导出设置</span></div>
+    <div class="frow"><span class="lb">输出文件夹</span>
+      <span class="dir-row"><input type="text" id="pd-dir" placeholder="建议单独建文件夹"><button type="button" class="btn sm alt" onclick="pickDir('pd-dir')">选择…</button></span>
+    </div>
+    <div class="frow" id="pd-name-row"><span class="lb">文件名</span><input type="text" id="pd-name" placeholder="留空则自动命名"><span class="suffix">.pdf</span></div>
+    <div class="srow" style="margin-top:12px">
+      <span class="st"><b>标题生成书签</b><span id="pdfBmHint">文档里的标题会变成 PDF 导航书签</span></span>
+      <input type="checkbox" id="pd-bookChk" checked style="display:none">
+      <span class="sw on" id="pd-bookSw" onclick="toggleSw('pd-bookChk','pd-bookSw')"><i></i></span>
+    </div>
+    <div class="srow" style="margin-top:10px" id="pd-open-row">
+      <span class="st"><b>导出后打开文件</b><span>导出完成后在 WPS 中打开</span></span>
+      <input type="checkbox" id="pd-openChk" style="display:none">
+      <span class="sw" id="pd-openSw" onclick="toggleSw('pd-openChk','pd-openSw')"><i></i></span>
+    </div>
+    <div class="out-line">输出到：<b id="pdfOut">—</b></div>
+    <button type="button" id="btnPdfStart" style="display:none" onclick="doPdf()">导出 PDF</button>
+  </div>
+
+</div>
+
+<div class="pin-bottom">
+  <div class="summary" id="summary"></div>
+  <div class="foot-btns">
+    <button type="button" class="btn" id="goBtn" onclick="go()">导出</button>
+  </div>
+  <div id="status"></div>
+  <div class="bar" id="bar"><i id="barFill"></i></div>
+</div>
+
+<script>
+/* ============ 模式切换 ============ */
+var MODE_NAME = { page: '导出选中页', split: '拆分文档', pdf: '导出 PDF' };
+var GO_TEXT = { page: '导出', split: '开始拆分', pdf: '导出 PDF' };
+var START_ID = { page: 'btnPageStart', split: 'btnSplitStart', pdf: 'btnPdfStart' };
+var currentMode = 'page';
+
+function switchMode(m) {
+  if (!MODE_NAME[m]) return;
+  currentMode = m;
+  var bs = document.querySelectorAll('#modes .mode-btn');
+  for (var i = 0; i < bs.length; i++) bs[i].className = (bs[i].getAttribute('data-m') === m) ? 'mode-btn active' : 'mode-btn';
+  var ps = document.querySelectorAll('.panel');
+  for (var j = 0; j < ps.length; j++) ps[j].hidden = (ps[j].id !== 'panel' + m.charAt(0).toUpperCase() + m.slice(1));
+  var go = document.getElementById('goBtn');
+  go.innerHTML = GO_TEXT[m];
+  go.disabled = false;
+  go.title = '';
+  try { document.getElementById('work').scrollTop = 0; } catch (e) {}
+  refreshSummary();
+  if (m === 'page') syncStartState();
+  if (m === 'pdf') refreshPdfDoc();
+}
+function toggleSw(chkId, swId) {
+  var c = document.getElementById(chkId), s = document.getElementById(swId);
+  if (!c || !s) return;
+  c.checked = !c.checked;
+  s.className = c.checked ? 'sw on' : 'sw';
+  refreshSummary();
+}
+
+/* ============ 选择文件夹（系统对话框，失败退回手动输入） ============ */
+function pickDir(inputId) {
+  var inp = document.getElementById(inputId);
+  var got = '';
+  try {
+    var app = Utils.getApplication();
+    if (app && app.FileDialog) {
+      var dlg = app.FileDialog(4); // msoFileDialogFolderPicker
+      try { dlg.Title = '选择文件夹'; } catch (e) {}
+      try { if (inp.value) dlg.InitialFileName = inp.value; } catch (e2) {}
+      var r = dlg.Show();
+      if (r === 0 || r === false) return;
+      try { got = String(dlg.SelectedItems.Item(1) || ''); } catch (e3) {}
+    }
+  } catch (e4) {}
+  if (!got) {
+    try { got = wps.Api.InputBox('请输入文件夹的完整路径：', '选择文件夹', inp.value || ''); } catch (e5) {}
+  }
+  if (got) { inp.value = String(got).replace(/[\\/]+$/, ''); UI.status('已选择文件夹：' + inp.value, 'ok'); }
+}
+
+/* ============ 摘要 ============ */
+function refreshSummary() {
+  var s = '';
+  if (currentMode === 'page') {
+    var st = (!selInfo) ? '未读取' : (selInfo.err ? '读取失败' : (selInfo.has ? '已读取' : '未选中'));
+    s = '模式：<b>导出选中页</b> · 选区<b>' + st + '</b>';
+  } else if (currentMode === 'split') {
+    s = '就绪 · 按 <b>' + splitLevel + '</b> 级标题拆分';
+  } else if (pdfScope === 'byHeading') {
+    if (!pdfScan) s = '就绪 · 请先识别标题级别';
+    else if (!(pdfScan.counts && pdfScan.counts[pdfLevel] > 0)) s = '就绪 · 未选导出级别';
+    else s = '就绪 · 按 <b>' + pdfLevel + '</b> 级标题导出 <b>' + pdfScan.counts[pdfLevel] + '</b> 个 PDF';
+  } else if (pdfScope === 'sel') {
+    if (!pdfSelInfo) s = '就绪 · 请先读取选区';
+    else if (!pdfSelInfo.ok || !pdfSelInfo.has) s = '就绪 · 未选中内容';
+    else s = '就绪 · 已选中' + (pdfSelInfo.pages === 1 ? ('第 ' + pdfSelInfo.startPage + ' 页') : ('第 ' + pdfSelInfo.startPage + '–' + pdfSelInfo.endPage + ' 页'));
+  } else {
+    s = '就绪 · 导出「<b>' + pdfDocBase() + '</b>」为 PDF';
+  }
+  Shell.summary(s);
+}
+
+/* ============ 导出选中页 ============ */
+var selInfo = null;          // 读取时缓存的选区（Start/End/页码），导出只用这一份
+var nameDirty = false;       // 用户是否手改过文件名
+function selDesc(r) {
+  if (!r || !r.has) return '';
+  var pg = (r.pages === 1) ? ('第 ' + r.startPage + ' 页')
+         : (r.pages > 1 ? ('第 ' + r.startPage + ' – ' + r.endPage + ' 页') : '');
+  var s = '选区约 ' + r.chars + ' 字' + (pg ? ' · ' + pg : '') + '，源文档：' + r.name;
+  return s;
+}
+function readSel() {
+  var r = ExportProcess.readSelection();
+  selInfo = r;
+  var state = document.getElementById('pageSelState');
+  var empty = document.getElementById('pageEmpty');
+  var info = document.getElementById('pageSelInfo');
+  document.getElementById('btnReadSel').innerHTML = '重新读取选区';
+  if (r.err) {
+    state.textContent = '读取失败';
+    empty.style.display = ''; empty.innerHTML = '<span class="ei">!</span>' + r.err;
+    info.style.display = 'none';
+  } else if (!r.has) {
+    // 0 字 / 未选中 —— 必须明确告知，不能显示「已读取」
+    state.textContent = '未选中';
+    empty.style.display = '';
+    empty.innerHTML = '<span class="ei">↓</span>文档里没有选中内容 —— 先在文档里选中要导出的内容，<br>再点下面的按钮读取。';
+    info.style.display = 'none';
+  } else {
+    state.textContent = '已读取';
+    empty.style.display = 'none';
+    info.style.display = 'block';
+    info.innerHTML = selDesc(r);
+    if (!nameDirty) {
+      document.getElementById('se-name').value = ExportProcess.autoName(r);
+    }
+  }
+  syncStartState();
+  refreshSummary();
+}
+function syncStartState() {
+  var b = document.getElementById('goBtn');
+  if (!b) return;
+  var ok = !!(selInfo && selInfo.ok && !selInfo.err && selInfo.has);
+  b.disabled = !ok;
+  b.title = ok ? '' : '请先选中内容并读取选区';
+}
+function doSel() {
+  var o = {
+    dir: document.getElementById('se-dir').value,
+    name: document.getElementById('se-name').value,
+    openAfter: document.getElementById('se-openChk').checked
+  };
+  UI.once(function () {
+    var r = ExportProcess.exportSelection(o, selInfo);
+    if (r) document.getElementById('pageOut').textContent = (o.dir.replace(/[\\/]+$/, '') + '\\' + (o.name || ExportProcess.autoName(selInfo)) + '.docx');
+    return r;
+  }, '导出选中页');
+}
+
+/* ============ 拆分文档（收费版：数字级别按钮 + 大纲级别识别） ============ */
+var splitLevel = 1;
+var splitScan = null;        // ExportProcess.detectLevels() 的结果
+function setSplitLevel(n) {
+  splitLevel = n;
+  var bs = document.querySelectorAll('#sp-levels .lv');
+  for (var i = 0; i < bs.length; i++) bs[i].className = (bs[i].getAttribute('data-lv') === String(n)) ? 'lv active' : 'lv';
+  updateSplitOut();
+  refreshSummary();
+}
+function updateSplitOut() {
+  var dir = document.getElementById('sp-dir').value.replace(/[\\/]+$/, '');
+  var out = document.getElementById('splitOut');
+  if (!dir) { out.textContent = '—'; return; }
+  var cnt = (splitScan && splitScan.counts && splitScan.counts[splitLevel]) || 0;
+  out.textContent = cnt > 0 ? (dir + '\\01_标题.docx 等 ' + cnt + ' 个') : (dir + '\\01_标题.docx');
+}
+function diagSplit() {
+  var txt = ExportProcess.diagnoseHeadings();
+  var info = document.getElementById('splitInfo');
+  info.textContent = txt;
+  info.style.display = 'block';
+  info.style.whiteSpace = 'pre-line';
+  info.style.color = (txt.indexOf('没有设置大纲级别') >= 0) ? '#9a6700' : '#2f7a4d';
+}
+function detLv() {
+  document.getElementById('splitInfo').style.color = '#2f7a4d';
+  var hint = document.getElementById('scanHint');
+  hint.textContent = '正在识别…';
+  var r = ExportProcess.detectLevels();
+  splitScan = r;
+  var info = document.getElementById('splitInfo');
+  if (r.err) {
+    hint.textContent = r.err;
+    info.style.display = 'none';
+  } else if (!r.total) {
+    hint.textContent = '没有识别到带大纲级别的段落（标题需设置「段落 → 大纲级别」）';
+    info.style.display = 'none';
+  } else {
+    hint.textContent = '按段落大纲级别识别：大纲级别 1 就是标题 1';
+    var parts = [];
+    for (var k = 1; k <= 6; k++) { if (r.counts[k]) parts.push(k + '级:' + r.counts[k]); }
+    info.textContent = '识别到 ' + r.total + ' 个标题（' + (parts.length ? parts.join('  ') : '无') + '）';
+    info.style.display = 'block';
+    // 当前级别没有标题时，自动跳到第一个有标题的级别
+    if (!(r.counts[splitLevel] > 0)) {
+      for (var j = 1; j <= 6; j++) { if (r.counts[j] > 0) { setSplitLevel(j); break; } }
+    }
+  }
+  document.getElementById('btnDetectLv').innerHTML = '重新识别';
+  updateSplitOut();
+  refreshSummary();
+}
+function doSplit() {
+  var dir = document.getElementById('sp-dir').value, lv = splitLevel;
+  UI.once(function () {
+    var r = ExportProcess.splitByHeading({ level: lv, dir: dir });
+    if (r) document.getElementById('splitOut').textContent = dir.replace(/[\\/]+$/, '') + '\\01_标题.docx 等 ' + r + ' 个';
+    return r;
+  }, '拆分文档');
+}
+
+/* ============ 导出 PDF ============ */
+var pdfScope = 'all';        // all / byHeading / sel
+var pdfLevel = 1;
+var pdfScan = null;          // 标题识别结果（detectLevels）
+var pdfDocInfo = null;       // {ok,name}
+
+function pdfDocBase() {
+  var n = (pdfDocInfo && pdfDocInfo.name) ? String(pdfDocInfo.name) : '文档';
+  n = n.replace(/\.[^.\\\/]{1,8}$/, '');
+  return n || '文档';
+}
+function refreshPdfDoc() {
+  var info = null;
+  try { info = ExportProcess.readDocInfo(); } catch (e) {}
+  pdfDocInfo = info;
+  var big = document.getElementById('pdfBig'), sub = document.getElementById('pdfSub');
+  if (!info || !info.ok) {
+    big.className = 'ibig bad';
+    big.textContent = (info && info.err) ? info.err : '无法读取文档';
+    sub.textContent = '点「刷新」重试';
+  } else {
+    big.className = 'ibig';
+    big.textContent = info.name || '（未命名文档）';
+    sub.textContent = (pdfScope === 'byHeading') ? '按标题级别导出为多个 PDF' : '整篇导出为 ' + pdfDocBase() + '.pdf';
+  }
+  updatePdfOut();
+  refreshSummary();
+}
+function setPdfScope(v) {
+  pdfScope = v;
+  var bs = document.querySelectorAll('#pd-scope button');
+  for (var i = 0; i < bs.length; i++) bs[i].className = (bs[i].getAttribute('data-s') === v) ? 'on' : '';
+  var by = (v === 'byHeading'), sel = (v === 'sel');
+  document.getElementById('pd-level-box').style.display = by ? 'block' : 'none';
+  document.getElementById('pd-sel-box').style.display = sel ? 'block' : 'none';
+  document.getElementById('pdfDocRow').style.display = by ? 'none' : 'block';
+  document.getElementById('pd-name-row').style.display = by ? 'none' : 'flex';
+  document.getElementById('pd-open-row').style.display = by ? 'none' : 'flex';
+  document.getElementById('pdfBmHint').textContent = sel ? '选中内容里的标题会变成 PDF 导航书签'
+    : (by ? '每个 PDF 里的标题会变成导航书签' : '文档里的标题会变成 PDF 导航书签');
+  var btn = document.getElementById('goBtn');
+  btn.innerHTML = by ? '导出 PDF' : '导出 PDF';
+  refreshPdfDoc();
+}
+function setPdfLevel(n) {
+  pdfLevel = n;
+  var bs = document.querySelectorAll('#pdf-levels .lv');
+  for (var i = 0; i < bs.length; i++) bs[i].className = (bs[i].getAttribute('data-lv') === String(n)) ? 'lv active' : 'lv';
+  updatePdfOut();
+  refreshSummary();
+}
+function pdfScanLv() {
+  var hint = document.getElementById('pdfScanHint');
+  hint.textContent = '正在识别…';
+  var r = ExportProcess.detectLevels();
+  pdfScan = r;
+  hint.style.color = '';
+  if (r.err) {
+    hint.textContent = r.err;
+  } else if (!r.total) {
+    hint.style.color = '#9a6700';
+    hint.textContent = '没有识别到带大纲级别的段落（标题需设置「段落 → 大纲级别」）';
+  } else {
+    hint.textContent = '按段落大纲级别识别：大纲级别 1 就是标题 1';
+    var first = 0;
+    for (var j = 1; j <= 6; j++) { if (r.counts[j] > 0) { first = j; break; } }
+    var bs = document.querySelectorAll('#pdf-levels .lv');
+    for (var k = 0; k < bs.length; k++) {
+      var lv = parseInt(bs[k].getAttribute('data-lv'), 10);
+      bs[k].disabled = !(r.counts[lv] > 0);
+      bs[k].title = r.counts[lv] > 0 ? (lv + ' 级标题：' + r.counts[lv] + ' 个') : '';
+    }
+    if (first && !(r.counts[pdfLevel] > 0)) setPdfLevel(first);
+  }
+  document.getElementById('btnPdfScan').innerHTML = '重新识别';
+  updatePdfOut();
+  refreshSummary();
+}
+function pdfReadSel() {
+  var r = ExportProcess.readSelection();
+  pdfSelInfo = r;
+  var info = document.getElementById('pd-sel-info');
+  info.textContent = r.ok ? selDesc(r) : (r.err || '无法读取选区');
+  info.style.display = 'block';
+  document.getElementById('pd-sel-empty').style.display = 'none';
+  document.getElementById('btnPdfReadSel').innerHTML = '重新读取选区';
+  if (r.ok && !r.has && !nameDirty) document.getElementById('pd-name').value = '';
+  if (r.ok && r.has && !nameDirty) document.getElementById('pd-name').value = (r.pages === 1 ? ('第' + r.startPage + '页') : ('第' + r.startPage + '-' + r.endPage + '页'));
+  updatePdfOut();
+  refreshSummary();
+}
+var pdfSelInfo = null;
+function updatePdfOut() {
+  var dir = document.getElementById('pd-dir').value.replace(/[\\/]+$/, '');
+  var out = document.getElementById('pdfOut');
+  if (!dir) { out.textContent = '—'; return; }
+  if (pdfScope === 'byHeading') {
+    var cnt = (pdfScan && pdfScan.counts && pdfScan.counts[pdfLevel]) || 0;
+    out.textContent = dir + '\\01_章节标题.pdf' + (cnt > 0 ? (' 等 ' + cnt + ' 个') : '');
+  } else {
+    var nm = document.getElementById('pd-name').value || pdfDocBase();
+    out.textContent = dir + '\\' + nm + '.pdf';
+  }
+}
+function doPdf() {
+  var dir = document.getElementById('pd-dir').value;
+  var book = document.getElementById('pd-bookChk').checked;
+  if (pdfScope === 'byHeading') {
+    UI.once(function () {
+      var r = ExportProcess.exportPdfByHeading({ level: pdfLevel, dir: dir, bookmarks: book });
+      if (r) document.getElementById('pdfOut').textContent = dir.replace(/[\\/]+$/, '') + '\\01_章节标题.pdf 等 ' + r + ' 个';
+      return r;
+    }, '按章节导出 PDF');
+    return;
+  }
+  if (pdfScope === 'sel' && (!pdfSelInfo || !pdfSelInfo.ok || !pdfSelInfo.has)) {
+    Utils.alert('请先在文档里选中要导出的内容，再点「读取当前选区」。'); return;
+  }
+  UI.once(function () {
+    var opts = { scope: pdfScope, dir: dir, name: document.getElementById('pd-name').value, bookmarks: book, openAfter: document.getElementById('pd-openChk').checked };
+    if (pdfScope === 'sel') opts.info = pdfSelInfo;
+    var r = ExportProcess.exportPdf(opts);
+    if (r) document.getElementById('pdfOut').textContent = dir.replace(/[\\/]+$/, '') + '\\' + (opts.name || pdfDocBase()) + '.pdf';
+    return r;
+  }, '导出 PDF');
+}
+
+/* ============ 底部主按钮代理当前面板的执行按钮 ============ */
+function go() {
+  var b = document.getElementById(START_ID[currentMode]);
+  if (b) b.click();
+}
+
+/* ============ 初始化 ============ */
+(function () {
+  var bs = document.querySelectorAll('#modes .mode-btn');
+  for (var i = 0; i < bs.length; i++) {
+    (function (b) { b.onclick = function () { switchMode(b.getAttribute('data-m')); }; })(bs[i]);
+  }
+  var lvs = document.querySelectorAll('#sp-levels .lv');
+  for (var k = 0; k < lvs.length; k++) {
+    (function (btn) { btn.onclick = function () { setSplitLevel(parseInt(btn.getAttribute('data-lv'), 10)); }; })(lvs[k]);
+  }
+  var spd = document.getElementById('sp-dir');
+  if (spd) spd.oninput = updateSplitOut;
+  var sn = document.getElementById('se-name');
+  if (sn) sn.oninput = function () { nameDirty = !!sn.value; };
+  var pdn = document.getElementById('pd-name');
+  if (pdn) pdn.oninput = function () { nameDirty = !!pdn.value; updatePdfOut(); };
+  var pdd = document.getElementById('pd-dir');
+  if (pdd) pdd.oninput = updatePdfOut;
+  setPdfScope('all');
+  switchMode('page');
+  syncStartState();
+})();
+</script>
+</body>
+</html>

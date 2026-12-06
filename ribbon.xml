@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 标书工具箱 功能区定义 · 无会员限制，所有按钮始终可用 -->
+<customUI xmlns="http://schemas.microsoft.com/office/2006/01/customui" onLoad="OnAddinLoad">
+  <ribbon startFromScratch="false">
+    <tabs>
+      <tab id="tabBiaoShuToolbox" label="标书工具箱">
+
+        <group id="grpConvert" label="转换">
+          <button id="btnWtz" label="文转表" onAction="OnAction" getImage="GetImage" size="large" />
+          <button id="btnMarkdown" label="AI格式转换" onAction="OnAction" getImage="GetImage" size="large" />
+        </group>
+
+        <group id="grpProcess" label="文档处理">
+          <button id="btnImage" label="图片处理" onAction="OnAction" getImage="GetImage" size="large" />
+          <button id="btnCompress" label="图片压缩" onAction="OnAction" getImage="GetImage" size="large" />
+          <button id="btnTable" label="表格处理" onAction="OnAction" getImage="GetImage" size="large" />
+          <button id="btnChart" label="图表处理" onAction="OnAction" getImage="GetImage" size="large" />
+          <button id="btnClean" label="格式清理" onAction="OnAction" getImage="GetImage" size="large" />
+          <button id="btnNumber" label="序号处理" onAction="OnAction" getImage="GetImage" size="large" />
+        </group>
+
+        <group id="grpBatch" label="批量">
+          <button id="btnInsert" label="批量插入" onAction="OnAction" getImage="GetImage" size="large" />
+          <button id="btnExport" label="批量导出" onAction="OnAction" getImage="GetImage" size="large" />
+          <button id="btnConvenient" label="便捷功能" onAction="OnAction" getImage="GetImage" size="large" />
+        </group>
+
+        <group id="grpAbout" label="关于">
+          <separator id="sepAbout" />
+          <button id="btnManual" label="使用说明" onAction="OnAction" getImage="GetImage" size="normal" />
+        </group>
+
+      </tab>
+    </tabs>
+  </ribbon>
+</customUI>

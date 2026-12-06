@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script src="errbar.js"></script>
+<meta charset="UTF-8">
+<title>批量添加标题编号</title>
+<link rel="stylesheet" href="common.css">
+<script src="../js/utils.js"></script>
+<script src="common.js"></script>
+<script src="../js/HeadingNumber.js"></script>
+<style>
+  /* 顶栏返回按钮（与收费版一致） */
+  .hd .ico-btn{width:26px;height:26px;flex:none;border:none;background:transparent;border-radius:6px;
+    color:#5a6b82;cursor:pointer;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0}
+  .hd .ico-btn:hover{background:#eef2f8;color:#1f4e9c}
+  .hn-card{background:#fff;border:1px solid #e3e8ef;border-radius:9px;margin-bottom:8px;overflow:hidden}
+  .hn-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 11px}
+  .hn-row+.hn-row{border-top:1px dashed #eef1f5}
+  .hn-lb{font-size:12px;color:#7b8798;flex:none}
+  .hn-input{border:1px solid #c9d2de;border-radius:4px;padding:4px 5px;font-size:12px;font-family:inherit;background:#fff;color:#333}
+  .hn-input.w40{width:40px}.hn-input.w50{width:50px}.hn-input.w90{width:90px}
+  .hn-lv-hd{display:flex;align-items:center;gap:8px;padding:8px 11px;cursor:pointer;user-select:none;background:#fafbfd}
+  .hn-lv-hd:hover{background:#f2f6fc}
+  .hn-chip{width:20px;height:20px;border-radius:5px;background:#1f4e9c;color:#fff;font-size:11px;font-weight:bold;display:flex;align-items:center;justify-content:center;flex:none}
+  .hn-lv.off .hn-chip{background:#b9c3d1}
+  .hn-lv-name{font-size:13px;font-weight:bold;color:#2b3a4f;flex:none}
+  .hn-lv-cnt{font-size:10px;color:#8a94a6;background:#f1f4f9;border-radius:9px;padding:1px 6px;flex:none}
+  .hn-caret{margin-left:auto;color:#a9b3c2;font-size:10px}
+  .hn-lv.open .hn-caret{transform:rotate(90deg)}
+  .hn-lv-bd{display:none;padding:8px 11px;border-top:1px dashed #eef1f5}
+  .hn-lv.open .hn-lv-bd{display:block}
+  .hn-ex{margin-top:7px;padding:5px 8px;background:#f6f9fd;border:1px solid #e8eef7;border-radius:5px;font-size:12px;color:#5a6b82}
+  .hn-ex b{color:#1f4e9c}
+</style>
+</head>
+<body>
+<div class="hd">
+  <button class="ico-btn" id="btnBack" title="返回序号处理" aria-label="返回序号处理">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>
+  </button>
+  <span class="logo">标题</span><h3>批量添加标题编号</h3><span class="ready">同学，早点下班！</span>
+</div>
+<div class="hd-sub">4 种编号样式 · 8 套预设 · 每级独立配置 · 关联上级</div>
+<div class="warn">⚠ 建议先另存备份。页码/目录段落会自动跳过。</div>
+
+<div class="hn-card">
+  <div class="hn-row">
+    <span class="hn-lb">处理范围：</span>
+    <select id="hn-scope" class="w120"><option value="all">全文</option><option value="sel">选中内容</option></select>
+    <button class="btn" style="margin-left:auto" onclick="doRead()">读取文档标题</button>
+  </div>
+  <div class="hn-row">
+    <span class="hn-lb">常用编号样式：</span>
+    <select id="hn-preset" class="w150" onchange="applyPreset()">
+      <option value="s1">一、/（一）/1.</option>
+      <option value="s4">第一章/1.1/1.1.1</option>
+      <option value="s2">一、/1./（1）</option>
+      <option value="s3">1./1.1/1.1.1</option>
+      <option value="s5">第一章/一、/1.</option>
+      <option value="s6">第一章/第一节/第一条</option>
+      <option value="s7">第1章/1.1/1.1.1</option>
+      <option value="s8">第一篇/第一章/第一节</option>
+    </select>
+    <span class="hn-lb" style="margin-left:8px">选预设后点「读取文档」刷新示例</span>
+  </div>
+</div>
+
+<div id="hn-levels"></div>
+
+<button class="btn" style="width:100%;margin-top:4px" id="hn-run" onclick="doRun()">插入标题编号</button>
+
+<div class="foot">
+  <div id="bar" class="bar"><i id="barFill"></i></div>
+  <div id="status"></div>
+</div>
+
+<script>
+/* 返回序号处理面板（对齐收费版 btnBack） */
+document.getElementById('btnBack').onclick=function(){ window.location.href='number.html'; };
+
+function applyPreset(){
+  var key=document.getElementById('hn-preset').value;
+  HeadingNumber.applyPreset(key);
+  for(var lv=1;lv<=3;lv++) HeadingNumber.ensureLevel(lv);
+  renderLevels();
+  UI.status('已套用预设：'+document.getElementById('hn-preset').options[document.getElementById('hn-preset').selectedIndex].text+'，点「读取文档」看实际效果。','ok');
+}
+function styleOptions(cur){
+  var a=HeadingNumber.STYLES,h='';
+  for(var i=0;i<a.length;i++) h+='<option value="'+a[i].v+'"'+(a[i].v===cur?' selected':'')+'>'+a[i].t+'</option>';
+  return h;
+}
+function renderLevels(){
+  var box=document.getElementById('hn-levels'),lvls=HeadingNumber.levels;
+  if(!lvls||!lvls.length){box.innerHTML='<div class="hn-card" style="padding:22px;text-align:center;color:#8a94a6">请先点上方「读取文档标题」。';return;}
+  var h='';
+  for(var i=0;i<lvls.length;i++){
+    var lv=lvls[i],c=HeadingNumber.state.levels[lv]||{},cnt=HeadingNumber.counts[lv]||0;
+    var on=c.on!==false;
+    h+='<div class="hn-card hn-lv'+(on?' open':' off')+'" data-lv="'+lv+'">'
+      +'<div class="hn-lv-hd" onclick="toggleLv('+lv+')">'
+        +'<span class="hn-chip">'+lv+'</span><span class="hn-lv-name">'+lv+' 级标题</span>'
+        +'<span class="hn-lv-cnt">'+cnt+' 段</span>'
+        +'<label style="margin-left:6px" onclick="event.stopPropagation()"><input type="checkbox" data-k="on" data-lv="'+lv+'"'+(on?' checked':'')+' onchange="onCfg(this)"> 启用</label>'
+        +'<span class="hn-caret">▶</span>'
+      +'</div>'
+      +'<div class="hn-lv-bd">'
+        +'<div class="hn-row">'
+          +'<span class="hn-lb">前缀</span><input class="hn-input w40" type="text" data-k="pre" data-lv="'+lv+'" value="'+(c.pre||'')+'">'
+          +'<span class="hn-lb">样式</span><select class="hn-input w50" data-k="style" data-lv="'+lv+'">'+styleOptions(c.style||'arabic')+'</select>'
+          +'<span class="hn-lb">后缀</span><input class="hn-input w40" type="text" data-k="suf" data-lv="'+lv+'" value="'+(c.suf||'')+'">'
+          +'<span class="hn-lb">起始</span><input class="hn-input w50" type="number" min="1" max="9999" data-k="start" data-lv="'+lv+'" value="'+(c.start||1)+'">'
+        +'</div>'
+        +(lv>1?'<div class="hn-row"><label><input type="checkbox" data-k="link" data-lv="'+lv+'"'+(c.link?' checked':'')+' onchange="onCfg(this)"> 关联上级标题</label><span class="hn-lb">'+(c.link?'如 1.1':'本级独立计数')+'</span></div>':'')
+        +'<div class="hn-ex">示例：<b>'+HeadingNumber.preview(lv)+'</b> 标题文字</div>'
+      +'</div>'
+    +'</div>';
+  }
+  box.innerHTML=h;
+}
+function toggleLv(lv){
+  var el=document.querySelector('.hn-lv[data-lv="'+lv+'"]');
+  if(el){ if(el.className.indexOf(' open')>=0) el.className=el.className.replace(' open',''); else el.className+=' open'; }
+}
+function onCfg(el){
+  var lv=parseInt(el.getAttribute('data-lv'),10),k=el.getAttribute('data-k');
+  HeadingNumber.ensureLevel(lv);
+  var c=HeadingNumber.state.levels[lv];
+  if(k==='on'){
+    c.on=el.checked;
+    var card=el.parentNode.parentNode;
+    while(card && card.className && card.className.indexOf('hn-lv')<0) card=card.parentNode;
+    if(card){ if(el.checked){ if(card.className.indexOf(' off')>=0) card.className=card.className.replace(' off',''); }
+              else { if(card.className.indexOf(' off')<0) card.className+=' off'; } }
+  }
+  else if(k==='link'){c.link=el.checked;renderLevels();}
+  else if(k==='start'){var v=parseInt(el.value,10);c.start=(isNaN(v)||v<1)?1:v;}
+  else if(k==='pre'){c.pre=el.value;}
+  else if(k==='suf'){c.suf=el.value;}
+  else if(k==='style'){c.style=el.value;renderLevels();}
+  var ex=document.querySelector('.hn-lv[data-lv="'+lv+'"] .hn-ex b');
+  if(ex&&k!=='link'&&k!=='style') ex.innerHTML=HeadingNumber.preview(lv);
+}
+function doRead(){
+  var scope=document.getElementById('hn-scope').value;
+  HeadingNumber.state.scope=scope;
+  var r=HeadingNumber.scan(scope);
+  if(!r.levels.length){UI.status('未找到标题段落。请确认文档使用了「标题 N」样式或设置了 1-9 级大纲，且未处于目录区域。','err');document.getElementById('hn-levels').innerHTML='';return;}
+  for(var i=0;i<r.levels.length;i++) HeadingNumber.ensureLevel(r.levels[i]);
+  renderLevels();
+  UI.status('读取完成：共 '+r.items.length+' 个标题，'+r.levels.length+' 个级别。可调整每级参数后插入。','ok');
+}
+function doRun(){
+  if(!HeadingNumber.items.length){UI.status('请先点「读取文档标题」。','err');return;}
+  var rows=HeadingNumber.computeRows();
+  HeadingNumber.apply(rows,function(ok,fail,stale){
+    var m='插入标题编号完成：成功 '+ok+' 处';
+    if(fail)m+='，失败 '+fail+' 处';
+    if(stale)m+='，跳过 '+stale+' 处（文档在读取后被改动）';
+    UI.status(m+'。', 'ok');
+  });
+}
+HeadingNumber.applyPreset(document.getElementById('hn-preset').value);
+</script>
+</body>
+</html>

@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script src="errbar.js"></script>
+<meta charset="UTF-8">
+<title>中小企业声明函</title>
+<link rel="stylesheet" href="shell.css">
+<script src="../js/utils.js"></script>
+<script src="../js/Declaration.js"></script>
+<script src="common.js"></script>
+<script src="shell.js"></script>
+<style>
+#declPreview{width:100%;min-height:110px;resize:vertical;padding:8px;border:1px solid #e3e8ef;border-radius:5px;
+  font-family:"Microsoft YaHei",sans-serif;font-size:11px;line-height:1.7;background:#fbfcfe;color:#333}
+.badge{display:inline-block;padding:2px 8px;border-radius:3px;font-size:11px;font-weight:bold;margin-left:6px}
+.badge.mid{background:#e8eef7;color:#1f4e9c}
+.badge.small{background:#eaf7ee;color:#2b7a3d}
+.badge.tiny{background:#fff3e0;color:#b8860b}
+.badge.over{background:#fdecec;color:#b03030}
+.fld{display:flex;align-items:center;gap:6px;margin:6px 0}
+.fld .lb{width:72px;flex:none;color:#7b8798;font-size:12px}
+.fld input[type=text],.fld select{flex:1;min-width:0}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <span class="logo">函</span><h1>中小企业声明函</h1><span class="ready">同学，早点下班！</span>
+</header>
+
+<div class="pin-top">
+  <div class="tip">按国家标准自动判定企业类型，生成声明函并插入光标处</div>
+</div>
+
+<div class="scroll-area">
+
+  <div class="card">
+    <div class="card-hd">
+      <span class="card-ic">类</span>
+      <span class="card-tx"><span class="card-nm">声明函类型</span><span class="card-sb">货物类 / 服务工程类</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <div class="seg fill" id="d-mode">
+        <button type="button" class="seg-btn active" data-v="goods">货物类（制造商）</button>
+        <button type="button" class="seg-btn" data-v="service">服务/工程类</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hd">
+      <span class="card-ic">填</span>
+      <span class="card-tx"><span class="card-nm">填写标的</span><span class="card-sb">填写名称/行业/企业数据后自动判定企业类型</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <div class="fld"><span class="lb">标的名称</span><input type="text" id="d-name" class="w150" placeholder="货物或标的名称"></div>
+      <div class="fld"><span class="lb">所属行业</span><select id="d-ind" class="w180"></select></div>
+      <div class="fld"><span class="lb">企业名称</span><input type="text" id="d-corp" class="w150" placeholder="制造商/承建企业名称"></div>
+      <div class="fld"><span class="lb">从业人数</span><input type="number" id="d-emp" class="w90" min="0" placeholder="人"><span class="mini">人</span></div>
+      <div class="fld"><span class="lb">营业收入</span><input type="number" id="d-rev" class="w90" min="0" step="0.01" placeholder="万元"><span class="mini">万元</span></div>
+      <div class="fld"><span class="lb">资产总额</span><input type="number" id="d-ast" class="w90" min="0" step="0.01" placeholder="万元"><span class="mini">万元</span></div>
+      <div class="rw"><span class="lb">判定结果</span><span id="d-badge" class="mini">填写后自动判定</span></div>
+      <div class="foot-btns" style="margin-top:8px">
+        <button type="button" class="btn alt" onclick="addItem()">加入清单</button>
+        <button type="button" class="btn alt" onclick="clearForm()">清空表单</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hd">
+      <span class="card-ic">单</span>
+      <span class="card-tx"><span class="card-nm">清单（<span id="d-count">0</span> 项）</span><span class="card-sb">可加入多个标的，统一生成声明函</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <div class="listbox" id="d-list"><div class="mini">尚无条目，填写上方后点"加入清单"</div></div>
+      <div class="foot-btns" style="margin-top:6px">
+        <button type="button" class="btn alt" onclick="removeLast()">删除末项</button>
+        <button type="button" class="btn alt" onclick="clearAll()">清空清单</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hd">
+      <span class="card-ic">览</span>
+      <span class="card-tx"><span class="card-nm">生成预览</span><span class="card-sb">填充内容会加下划线；模板文字不加</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <textarea id="declPreview" readonly></textarea>
+    </div>
+  </div>
+
+</div>
+
+<div class="pin-bottom">
+  <div id="status"></div>
+  <div class="foot-btns" style="margin-top:6px">
+    <button type="button" class="btn" id="btnInsert" onclick="doInsert()">插入到文档光标处</button>
+  </div>
+</div>
+
+<script>
+var items=[];
+var mode='goods';
+
+(function(){
+  var sel=document.getElementById('d-ind');
+  for(var i=0;i<Declaration.INDUSTRIES.length;i++){
+    var op=document.createElement('option'); op.value=i; op.textContent=Declaration.INDUSTRIES[i].n; sel.appendChild(op);
+  }
+  sel.onchange=updateBadge;
+})();
+
+(function(){
+  var sg=document.getElementById('d-mode');
+  var bs=sg.querySelectorAll('.seg-btn');
+  for(var i=0;i<bs.length;i++){
+    (function(b){ b.onclick=function(){
+      for(var j=0;j<bs.length;j++) bs[j].className='seg-btn';
+      b.className='seg-btn active'; mode=b.getAttribute('data-v'); refresh();
+    };})(bs[i]);
+  }
+})();
+
+(function(){
+  var ids=['d-emp','d-rev','d-ast'];
+  for(var i=0;i<ids.length;i++){
+    (function(id){ document.getElementById(id).addEventListener('input',updateBadge); })(ids[i]);
+  }
+})();
+
+function updateBadge(){
+  var idx=parseInt(document.getElementById('d-ind').value,10);
+  var it={emp:document.getElementById('d-emp').value,rev:document.getElementById('d-rev').value,ast:document.getElementById('d-ast').value};
+  if(isNaN(idx)){ return; }
+  var r=Declaration.classify(idx,it);
+  var badge=document.getElementById('d-badge');
+  var anyData=it.emp||it.rev||it.ast;
+  if(!anyData){ badge.textContent='填写数据后自动判定'; badge.className='mini'; return; }
+  var cls=(r.level==='中型企业')?'mid':(r.level==='小型企业')?'small':(r.level==='微型企业')?'tiny':'over';
+  badge.innerHTML='<span class="badge '+cls+'">'+r.level+'</span>'+(r.over?'（超过中小微上限，不能出具声明函）':'');
+}
+
+function addItem(){
+  var name=document.getElementById('d-name').value.trim();
+  if(!name){ UI.status('请填写标的名称。','err'); return; }
+  items.push({
+    name:name,
+    ind:parseInt(document.getElementById('d-ind').value,10),
+    corp:document.getElementById('d-corp').value.trim(),
+    emp:document.getElementById('d-emp').value,
+    rev:document.getElementById('d-rev').value,
+    ast:document.getElementById('d-ast').value
+  });
+  refresh(); clearForm();
+  UI.status('已加入清单，共 '+items.length+' 项。','ok');
+}
+function clearForm(){
+  ['d-name','d-corp','d-emp','d-rev','d-ast'].forEach(function(id){ document.getElementById(id).value=''; });
+  document.getElementById('d-ind').value=0; updateBadge();
+}
+function removeLast(){ if(items.length){ items.pop(); refresh(); } }
+function clearAll(){ items=[]; refresh(); }
+
+function refresh(){
+  document.getElementById('d-count').textContent=items.length;
+  var list=document.getElementById('d-list');
+  if(!items.length){ list.innerHTML='<div class="mini">尚无条目，填写上方后点"加入清单"</div>'; }
+  else{
+    var h='';
+    for(var i=0;i<items.length;i++){
+      var it=items[i];
+      var ind=Declaration.INDUSTRIES[it.ind];
+      var lv=ind?Declaration.classify(it.ind,it).level:'';
+      h+='<div class="item">'+(i+1)+'. '+it.name+'（'+(ind?ind.n:'')+'）→ '+lv+'</div>';
+    }
+    list.innerHTML=h;
+  }
+  document.getElementById('declPreview').value=items.length?Declaration.previewText(items,mode):'（清单为空，加入条目后显示预览）';
+}
+
+function doInsert(){
+  if(!items.length){ UI.status('清单为空，请先加入条目。','err'); return; }
+  UI.busy(true);
+  UI.status('正在插入…','busy');
+  setTimeout(function(){
+    try{
+      var n=Declaration.insert(items,mode);
+      UI.busy(false);
+      UI.status('已插入 '+n+' 条声明函内容。','ok');
+    }catch(e){ UI.busy(false); UI.status('插入失败：'+(e.message||e),'err'); }
+  },30);
+}
+refresh();
+</script>
+</body>
+</html>
