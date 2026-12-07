@@ -41,6 +41,97 @@ var PdfProcess = {
     return d / 72;
   },
 
+  /* ============ 标题相关（对照收费版 piliangcharu / plcrpdf） ============ */
+
+  /** 阿拉伯数字 → 中文数字（一 二 三 … 十 十一 … 二十） */
+  toCnNum: function (n) {
+    n = parseInt(n, 10);
+    if (!isFinite(n) || n < 1) return String(n);
+    var d = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+    if (n < 10) return d[n];
+    if (n < 20) return '十' + (n % 10 ? d[n % 10] : '');
+    if (n < 100) return d[Math.floor(n / 10)] + '十' + (n % 10 ? d[n % 10] : '');
+    if (n < 1000) {
+      var h = Math.floor(n / 100), r = n % 100;
+      var s = d[h] + '百';
+      if (r === 0) return s;
+      if (r < 10) return s + '零' + d[r];
+      return s + PdfProcess.toCnNum(r);
+    }
+    return String(n);
+  },
+
+  /** 阿拉伯数字 → 圈号数字（① ② ③ … ⑳），超过 20 回落 (21) */
+  toCircleNum: function (n) {
+    n = parseInt(n, 10);
+    if (!isFinite(n) || n < 1) return String(n);
+    if (n <= 20) return String.fromCharCode(0x2460 + n - 1);
+    return '(' + n + ')';
+  },
+
+  /** 构造标题文本：序号（可选）+ 去掉扩展名的文件名 */
+  buildPdfTitle: function (seq, fileName, opts) {
+    var name = String(fileName || '').replace(/\.pdf\s*$/i, '').replace(/\s+$/, '');
+    if (!opts || !opts.noChecked) return name;
+    var num;
+    if (opts.noType === 'cn') num = PdfProcess.toCnNum(seq);
+    else if (opts.noType === 'circle') num = PdfProcess.toCircleNum(seq);
+    else num = String(seq);
+    return String(opts.noPrefix || '') + num + String(opts.noSuffix || '') + name;
+  },
+
+  /** 按名字取样式对象（NameLocal / Name 双匹配，与图片模块一致） */
+  getStyleByName: function (doc, name) {
+    if (!name) return null;
+    try {
+      var n = doc.Styles.Count;
+      for (var i = 1; i <= n; i++) {
+        var s = null;
+        try { s = doc.Styles.Item(i); } catch (e) { continue; }
+        try {
+          if (String(s.NameLocal) === name || String(s.Name) === name) return s;
+        } catch (e2) {}
+      }
+    } catch (e3) {}
+    // 兜底：Styles.Item(name) 通道；仍要核对名字，避免返回不匹配的样式对象
+    try {
+      var byName = doc.Styles.Item(name);
+      if (byName && (String(byName.NameLocal) === name || String(byName.Name) === name)) return byName;
+    } catch (e4) {}
+    return null;
+  },
+
+  /** 给当前选区所在段落套样式：样式对象优先，字符串名兜底 */
+  applyTitleStyle: function (sel, doc, name) {
+    if (!name) return false;
+    var sty = PdfProcess.getStyleByName(doc, name);
+    var ok = false;
+    if (sty) {
+      try { sel.Paragraphs.Item(1).Style = sty; ok = true; } catch (e) {}
+      if (!ok) { try { sel.Style = sty; ok = true; } catch (e2) {} }
+    }
+    if (!ok) { try { sel.Paragraphs.Item(1).Style = name; ok = true; } catch (e3) {} }
+    return ok;
+  },
+
+  /**
+   * 在光标处写一个 PDF 标题：分页 → 标题文本 → 段落样式 → 独立成段。
+   * 返回 true 表示写入成功（序号计数器据此自增）。
+   */
+  writePdfTitle: function (sel, doc, title, opts) {
+    try {
+      try { sel.InsertBreak(7); } catch (e) {}   // wdPageBreak = 7：每个 PDF 从新的一页开始
+      sel.TypeText(title);
+      if (opts && opts.styleChecked && opts.styleName) {
+        try { PdfProcess.applyTitleStyle(sel, doc, opts.styleName); } catch (e2) {}
+      }
+      try { sel.TypeParagraph(); } catch (e3) {}
+      return true;
+    } catch (e4) {
+      return false;
+    }
+  },
+
   /**
    * 把单个 File 对象的某一页渲染成图片数据 URL。
    * 返回 Promise，resolve({url, ext, width, height})。
@@ -127,7 +218,7 @@ var PdfProcess = {
     var fileList = [];
     for (var i = 0; i < files.length; i++) fileList.push(files[i]);
 
-    var totalPages = 0, donePages = 0, success = 0, fail = 0;
+    var totalPages = 0, donePages = 0, success = 0, fail = 0, pdfCount = 0;
     function progress(msg) { if (opts.onProgress) opts.onProgress(msg, donePages, totalPages); }
     function finish() {
       // 清理所有临时文件
@@ -187,13 +278,10 @@ var PdfProcess = {
           session.pdfDocs.push(pdfDoc);
           totalPages += pdfDoc.numPages;
 
-          // 文件名作为标题
+          // 文件名作为标题（对照收费版：解析成功后才写；分页→序号→样式→独立成段；序号只数标题、成功才自增）
           if (opts.asTitle) {
-            try {
-              var title = file.name.replace(/\.pdf$/i, '');
-              sel.TypeText(title);
-              sel.TypeParagraph();
-            } catch (e) {}
+            var title = PdfProcess.buildPdfTitle(pdfCount + 1, file.name, opts);
+            if (PdfProcess.writePdfTitle(sel, doc, title, opts)) pdfCount++;
           }
 
           function processPage(pn) {

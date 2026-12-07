@@ -94,8 +94,9 @@ var Convenient = {
     setTimeout(step, 20);
   },
 
-  headingOutline: function () {
-    var ps = Utils.getDoc().Content.Paragraphs;
+  headingOutline: function (opts) {
+    opts = opts || {};
+    var ps = Convenient.getRange(opts.scope).Paragraphs;
     Convenient._paraBatchAsync(ps, function (p) {
       try {
         var st = String(p.Style || '');
@@ -246,40 +247,117 @@ var Convenient = {
   /* ---------------- 横向页 ---------------- */
   insertLandscape: function (opts) {
     var count = parseInt(opts.count, 10) || 1;
+    if (count < 1) count = 1;
+    if (count > 50) count = 50;
     var sel = Utils.getSelection();
     if (!sel) return false;
+
+    /*
+     * 一个「节」只能有一种页面方向，所以 N 个横向空白页必须是 N 个独立的节。
+     * 关键点：新插入的节会「继承前一节的方向」，因此最后一个横向节里装的正是
+     * 光标后面的原有内容 —— 若不处理，后续内容会被一路带成横向。
+     * 做法：
+     *   1) 记住插入点所在节的原始方向/宽高；
+     *   2) 循环 count 次插「下一页分节符」并把新节设横向（得到 count 个横向页）；
+     *   3) 若光标后还有原有内容，再插一个分节符，把该节恢复为原始方向，
+     *      这样后续内容不再被带横（这个恢复节不产生额外空白页，因为它承接原内容）。
+     */
+    function snapshot(ps) {
+      try {
+        return {
+          orientation: Number(ps.Orientation) || 0,
+          w: Number(ps.PageWidth) || 0,
+          h: Number(ps.PageHeight) || 0
+        };
+      } catch (e) { return { orientation: 0, w: 0, h: 0 }; }
+    }
+    function setLandscape() {
+      sel.InsertBreak(2); // wdSectionBreakNextPage=2：分节符（下一页）
+      try { sel.Collapse(0); } catch (e0) {} // wdCollapseEnd=0
+      var secs = sel.Range.Sections;
+      var ps = secs.Item(secs.Count).PageSetup; // 最后一个节 = 新节
+      ps.Orientation = 1; // wdOrientLandscape
+      // WPS 下 Orientation 有时不联动宽高：仅在仍是竖版时交换，避免横版被换回竖版
+      var w = Number(ps.PageWidth), h = Number(ps.PageHeight);
+      if (w > 0 && h > 0 && w < h) { ps.PageWidth = h; ps.PageHeight = w; }
+    }
+    function restore(orig) {
+      sel.InsertBreak(2);
+      try { sel.Collapse(0); } catch (e0) {}
+      var secs = sel.Range.Sections;
+      var ps = secs.Item(secs.Count).PageSetup;
+      ps.Orientation = orig.orientation; // wdOrientPortrait=0
+      var w = Number(ps.PageWidth), h = Number(ps.PageHeight);
+      if (orig.orientation === 0 && w > 0 && h > 0 && w > h) {
+        ps.PageWidth = h; ps.PageHeight = w;
+      } else if (orig.orientation === 1 && w > 0 && h > 0 && w < h) {
+        ps.PageWidth = h; ps.PageHeight = w;
+      }
+    }
+
+    var orig = { orientation: 0, w: 0, h: 0 };
+    var atEnd = false;
+    try {
+      var sec0 = sel.Range.Sections.Item(1);
+      orig = snapshot(sec0.PageSetup);
+      var doc = Utils.getDoc();
+      if (doc && doc.Content) {
+        atEnd = (Number(sel.Range.End) >= Number(doc.Content.End) - 2);
+      }
+    } catch (e) {}
+
     var n = 0;
     for (var i = 0; i < count; i++) {
-      try {
-        sel.InsertBreak(2); // wdPageBreak
-        var sec = sel.Range.Sections.Item(1);
-        var ps = sec.PageSetup;
-        var tmp = ps.PageWidth;
-        ps.PageWidth = ps.PageHeight;
-        ps.PageHeight = tmp;
-        ps.Orientation = 1; // wdOrientLandscape
-        n++;
-      } catch (e) {}
+      try { setLandscape(); n++; } catch (e) {}
+    }
+    // 光标后仍有原有内容时，恢复其方向，避免后续页被带成横向
+    if (!atEnd && n > 0) {
+      try { restore(orig); } catch (e) {}
     }
     return n;
   },
 
-  /** 把选中内容转为横向（插入连续分节符并设置横向） */
+  /** 把选中内容转为横向（前后各插分节符，仅中间节横向，后文保持原方向） */
   selectionToLandscape: function () {
     var sel = Utils.getSelection();
     if (!sel || String(sel.Range.Text || '').replace(/[\r\a\s]/g,'') === '') {
       Utils.alert('请先选中要转为横向的内容。'); return false;
     }
+    function setDir(ps, dir) {
+      ps.Orientation = dir;
+      var w = Number(ps.PageWidth), h = Number(ps.PageHeight);
+      if (dir === 1 && w > 0 && h > 0 && w < h) { ps.PageWidth = h; ps.PageHeight = w; }
+      else if (dir === 0 && w > 0 && h > 0 && w > h) { ps.PageWidth = h; ps.PageHeight = w; }
+    }
     try {
-      var rng = sel.Range;
-      // 前后插入连续分节符，使选中内容成为独立节
-      rng.InsertBreak(2); // wdSectionBreakContinuous=2 在某些版本可用
-      var sec = rng.Sections.Item(1);
-      var ps = sec.PageSetup;
-      var tmp = ps.PageWidth;
-      ps.PageWidth = ps.PageHeight;
-      ps.PageHeight = tmp;
-      ps.Orientation = 1;
+      var s = Number(sel.Range.Start), e = Number(sel.Range.End);
+      var doc = Utils.getDoc();
+      // 选区末尾是否已在文档末尾：是则后面没有内容需要隔离
+      var atEnd = false;
+      try {
+        if (doc && doc.Content) atEnd = (e >= Number(doc.Content.End) - 2);
+      } catch (eA) {}
+
+      /*
+       * 关键：分节符的方向存在「该节结束处的分节符」里，新节默认继承前一节方向。
+       * 必须从后往前插，先隔离后文：
+       *   1) 在选区末尾插分节符 → 后文成为独立节，继承原方向（竖），不受中间节影响；
+       *   2) 在选区开头插分节符 → 选中内容成为独立节，继承原方向；
+       *   3) 只把「选中内容节」设为横向。
+       * 旧实现只在开头插了一个分节符并设横向，选区+后文同属一个横向节，
+       * 于是后面所有页都被带成横向。
+       */
+      if (!atEnd) {
+        sel.SetRange(e, e);
+        sel.InsertBreak(2); // wdSectionBreakNextPage=2
+      }
+      sel.SetRange(s, s);
+      sel.InsertBreak(2);
+      try { sel.Collapse(0); } catch (e0) {}
+
+      var secs = sel.Range.Sections;
+      var ps = secs.Item(secs.Count).PageSetup; // 选中内容所在的新节
+      setDir(ps, 1);
       return 1;
     } catch (e) {
       Utils.alert('转为横向失败：' + (e.message || e)); return 0;

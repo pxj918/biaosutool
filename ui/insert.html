@@ -45,11 +45,21 @@
 .frow .fx:hover{background:#e8f0fb;color:#1f4e9c}
 .frow .fx.rm:hover{background:#fdecea;color:#b53b34}
 .frow .fm{font-size:10px;color:#98a2b3;flex:none}
+/* 拖拽排序（对标收费版）：把手 + 序号方块 + 拖动态高亮 */
+.frow .grip{color:#c6cfdc;cursor:grab;flex:none;display:flex;align-items:center}
+.frow .grip:active{cursor:grabbing}
+.frow .ix{width:17px;height:17px;border-radius:4px;flex:none;background:#f2f5fa;color:#7b8798;font-size:10px;display:flex;align-items:center;justify-content:center}
+.frow.dragging{opacity:.45}
+.frow.drop-target{background:#eef4fd;box-shadow:inset 2px 0 0 #2f6bdf}
 /* 开关 */
 .sw{position:relative;width:34px;height:18px;border-radius:9px;background:#cdd5e0;cursor:pointer;flex:none;transition:background .15s}
 .sw i{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}
 .sw.on{background:#1f4e9c}
 .sw.on i{left:18px}
+/* 标题选项：下拉 / 输入框（对标收费版） */
+.sel{border:1px solid #dbe3ee;border-radius:5px;padding:4px 6px;font-family:inherit;font-size:11px;color:#5a6b82;background:#fff;max-width:150px}
+.sel:disabled{color:#b6becb;background:#f4f6f9}
+.inp{border:1px solid #dbe3ee;border-radius:5px;padding:4px 6px;font-family:inherit;font-size:11px;color:#5a6b82;width:58px;background:#fff}
 /* 提示 / 说明 */
 .note{background:#eef4fd;border:1px solid #d7e5f8;color:#4a6288;border-radius:5px;padding:7px 9px;font-size:11px;line-height:1.6;margin-top:8px}
 .help{color:#7b8798;font-size:11px;line-height:1.8;margin:0;padding-left:18px}
@@ -88,7 +98,7 @@
       <div class="step-hd"><span class="step-no">2</span><span class="step-nm">已选列表</span><span class="step-x" id="cntPdf">尚未选择文件</span></div>
       <div class="step-bd">
         <div class="listbox" id="listPdf"></div>
-        <div class="selbar"><button type="button" class="btn sm alt" onclick="clearFiles('pdf')">清空列表</button><span class="mini">点 ↑ ↓ 调整插入顺序，× 移除</span></div>
+        <div class="selbar"><button type="button" class="btn sm alt" onclick="clearFiles('pdf')">清空列表</button><span class="mini">拖动可调整插入顺序，× 移除</span></div>
       </div>
     </div>
     <div class="step">
@@ -109,6 +119,32 @@
         </div>
         <div class="note">建议先关闭 WPS 图片压缩，否则插入后仍会被压糊：<br>文件 → 选项 → 编辑 → 勾选「不提示且不压缩文件中图像」</div>
         <div class="rw" style="margin-top:9px"><span class="lb" onclick="toggleSw('swTitle')" style="cursor:pointer">文件名作为标题</span><span class="sw" id="swTitle" onclick="toggleSw('swTitle')"><i></i></span><span class="mini">每个 PDF 前分页，文件名单独成段标题</span></div>
+        <div id="titleOpts" style="display:none">
+          <div class="rw" style="margin-top:7px"><span class="lb">标题段落样式</span>
+            <select class="sel" id="pdfStyleSel">
+              <option value="正文" selected>正文</option>
+              <option value="标题 1">标题 1</option>
+              <option value="标题 2">标题 2</option>
+              <option value="标题 3">标题 3</option>
+              <option value="标题 4">标题 4</option>
+              <option value="标题 5">标题 5</option>
+              <option value="标题 6">标题 6</option>
+              <option value="标题 7">标题 7</option>
+              <option value="标题 8">标题 8</option>
+              <option value="标题 9">标题 9</option>
+            </select>
+          </div>
+          <div class="rw" style="margin-top:7px"><span class="lb" onclick="toggleSw('swTitleNo')" style="cursor:pointer">为标题添加序号</span><span class="sw" id="swTitleNo" onclick="toggleSw('swTitleNo')"><i></i></span></div>
+          <div class="rw" id="titleNoRow" style="display:none;margin-top:7px"><span class="lb">序号</span>
+            <input type="text" class="inp" id="pdfNoPrefix" value="" placeholder="前缀" title="前缀">
+            <select class="sel" id="pdfNoType">
+              <option value="arabic" selected>1,2,3</option>
+              <option value="cn">一,二,三</option>
+              <option value="circle">①②③</option>
+            </select>
+            <input type="text" class="inp" id="pdfNoSuffix" value="、" placeholder="后缀" title="后缀">
+          </div>
+        </div>
         <div class="rw" style="margin-top:7px"><span class="lb" onclick="toggleSw('swWidth')" style="cursor:pointer">图片设为页宽</span><span class="sw on" id="swWidth" onclick="toggleSw('swWidth')"><i></i></span></div>
       </div>
     </div>
@@ -136,7 +172,7 @@
       <div class="step-hd"><span class="step-no">2</span><span class="step-nm">已选列表</span><span class="step-x" id="cntWord">尚未选择文件</span></div>
       <div class="step-bd">
         <div class="listbox" id="listWord"></div>
-        <div class="selbar"><button type="button" class="btn sm alt" onclick="clearFiles('word')">清空列表</button><span class="mini">点 ↑ ↓ 调整合并顺序，× 移除</span></div>
+        <div class="selbar"><button type="button" class="btn sm alt" onclick="clearFiles('word')">清空列表</button><span class="mini">拖动可调整合并顺序，× 移除</span></div>
       </div>
     </div>
     <div class="step">
@@ -169,7 +205,7 @@
       <div class="step-hd"><span class="step-no">2</span><span class="step-nm">已选列表</span><span class="step-x" id="cntFolder">尚未选择文件</span></div>
       <div class="step-bd">
         <div class="listbox" id="listFolder"></div>
-        <div class="selbar"><button type="button" class="btn sm alt" onclick="clearFiles('folder')">清空列表</button><span class="mini">点 ↑ ↓ 调整插入顺序，× 移除</span></div>
+        <div class="selbar"><button type="button" class="btn sm alt" onclick="clearFiles('folder')">清空列表</button><span class="mini">拖动可调整插入顺序，× 移除</span></div>
       </div>
     </div>
     <div class="step">
@@ -202,7 +238,7 @@
       <div class="step-hd"><span class="step-no">2</span><span class="step-nm">已选列表</span><span class="step-x" id="cntGrid">尚未选择文件</span></div>
       <div class="step-bd">
         <div class="listbox" id="listGrid"></div>
-        <div class="selbar"><button type="button" class="btn sm alt" onclick="clearFiles('grid')">清空列表</button><span class="mini">点 ↑ ↓ 调整排列顺序，× 移除</span></div>
+        <div class="selbar"><button type="button" class="btn sm alt" onclick="clearFiles('grid')">清空列表</button><span class="mini">拖动可调整排列顺序，× 移除</span></div>
       </div>
     </div>
     <div class="step">
@@ -261,6 +297,15 @@ function toggleSw(id) {
   var el = document.getElementById(id);
   if (!el) return;
   el.className = (el.className.indexOf('on') >= 0) ? 'sw' : 'sw on';
+  // 与收费版联动：标题总开关控制整组显隐，序号开关控制序号行显隐
+  if (id === 'swTitle') {
+    var box = document.getElementById('titleOpts');
+    if (box) box.style.display = swOn('swTitle') ? '' : 'none';
+  }
+  if (id === 'swTitle' || id === 'swTitleNo') {
+    var row = document.getElementById('titleNoRow');
+    if (row) row.style.display = (swOn('swTitle') && swOn('swTitleNo')) ? '' : 'none';
+  }
   refreshSummary();
 }
 function swOn(id) {
@@ -303,6 +348,14 @@ function addFiles(mode, arr) {
   renderList();
   refreshSummary();
 }
+/* 拖拽手柄（六点图标，对标收费版 .grip） */
+var GRIP_SVG = '<svg width="8" height="14" viewBox="0 0 8 14" aria-hidden="true">'
+  + '<circle cx="2" cy="2" r="1.15" fill="currentColor"/><circle cx="6" cy="2" r="1.15" fill="currentColor"/>'
+  + '<circle cx="2" cy="7" r="1.15" fill="currentColor"/><circle cx="6" cy="7" r="1.15" fill="currentColor"/>'
+  + '<circle cx="2" cy="12" r="1.15" fill="currentColor"/><circle cx="6" cy="12" r="1.15" fill="currentColor"/>'
+  + '</svg>';
+var dragIdx = -1;
+
 function renderList() {
   var m = currentMode, arr = files[m], c = cap(m);
   var box = document.getElementById('list' + c);
@@ -312,15 +365,60 @@ function renderList() {
   for (var i = 0; i < arr.length; i++) {
     var nm = displayName(arr[i]);
     var extra = (typeof arr[i] !== 'string' && arr[i].size) ? (' (' + Math.round(arr[i].size / 1024) + ' KB)') : '';
-    h += '<div class="frow"><span class="fn" title="' + esc(nm) + '">' + esc(nm) + '<span class="fm">' + esc(extra) + '</span></span>'
-      + '<span class="fm">' + (i + 1) + '</span>'
+    h += '<div class="frow" data-i="' + i + '">'
+      + '<span class="grip" title="拖动调整顺序">' + GRIP_SVG + '</span>'
+      + '<span class="ix">' + (i + 1) + '</span>'
+      + '<span class="fn" title="' + esc(nm) + '">' + esc(nm) + '<span class="fm">' + esc(extra) + '</span></span>'
       + '<button type="button" class="fx" onclick="moveFile(' + i + ',-1)" title="上移">↑</button>'
       + '<button type="button" class="fx" onclick="moveFile(' + i + ',1)" title="下移">↓</button>'
       + '<button type="button" class="fx rm" onclick="delFile(' + i + ')" title="移除">×</button></div>';
   }
-  if (!arr.length) h = '<div class="mini" style="padding:6px">还没有选择文件 —— 选好后在这里列出，可调整顺序</div>';
+  if (!arr.length) h = '<div class="mini" style="padding:6px">还没有选择文件 —— 选好后在这里列出，可拖动调整顺序</div>';
   box.innerHTML = h;
   if (cnt) cnt.textContent = arr.length ? ('已选 ' + arr.length + ' 个文件') : '尚未选择文件';
+
+  // 逐行绑定拖拽排序（逐行对照收费版 piliangcharu_plcrtp_plcrtp.js 的 renderFolderList）
+  var rows = box.getElementsByTagName('div');
+  for (var r = 0; r < rows.length; r++) {
+    if ((' ' + rows[r].className + ' ').indexOf(' frow ') < 0) continue;
+    bindRowDrag(rows[r], parseInt(rows[r].getAttribute('data-i'), 10));
+  }
+}
+
+/** 单行拖拽排序：被拖项占据目标行的位置（目标行及其后顺移），与收费版语义一致 */
+function bindRowDrag(row, idx) {
+  row.draggable = true;
+  row.ondragstart = function (e) {
+    dragIdx = idx;
+    try { e.dataTransfer.effectAllowed = 'move'; } catch (e1) {}
+    try { e.dataTransfer.setData('text/plain', String(idx)); } catch (e2) {}
+    if ((' ' + row.className + ' ').indexOf(' dragging ') < 0) row.className += ' dragging';
+  };
+  row.ondragover = function (e) {
+    try { e.preventDefault(); } catch (e3) {}
+    try { e.dataTransfer.dropEffect = 'move'; } catch (e4) {}
+    if ((' ' + row.className + ' ').indexOf(' drop-target ') < 0) row.className += ' drop-target';
+  };
+  row.ondragleave = function () {
+    row.className = String(row.className).replace(/\s*\bdrop-target\b/g, '');
+  };
+  row.ondrop = function (e) {
+    try { e.preventDefault(); } catch (e5) {}
+    row.className = String(row.className).replace(/\s*\bdrop-target\b/g, '');
+    if (dragIdx < 0 || dragIdx === idx) return;
+    var arr = files[currentMode];
+    if (dragIdx < arr.length && idx < arr.length) {
+      var item = arr.splice(dragIdx, 1)[0];
+      arr.splice(idx, 0, item);
+      dragIdx = -1;
+      renderList();
+      refreshSummary();
+    } else { dragIdx = -1; }
+  };
+  row.ondragend = function () {
+    row.className = String(row.className).replace(/\s*\b(dragging|drop-target)\b/g, '');
+    dragIdx = -1;
+  };
 }
 function moveFile(i, d) {
   var arr = files[currentMode];
@@ -418,11 +516,18 @@ function runPdf(arr) {
   document.getElementById('execBtn').style.display = 'none';
   document.getElementById('stopBtn').style.display = 'block';
   UI.status('正在转换 PDF，请勿关闭面板…', 'busy');
+  function val(id) { var e = document.getElementById(id); return e ? e.value : ''; }
   var opts = {
     dpi: Shell.segVal('dpiSeg'),
     format: Shell.segVal('fmtSeg'),
     quality: 0.85,
     asTitle: swOn('swTitle'),
+    styleChecked: swOn('swTitle'),
+    styleName: val('pdfStyleSel') || '正文',
+    noChecked: swOn('swTitle') && swOn('swTitleNo'),
+    noPrefix: val('pdfNoPrefix'),
+    noType: val('pdfNoType') || 'arabic',
+    noSuffix: val('pdfNoSuffix'),
     toWidth: swOn('swWidth'),
     onProgress: function (msg, cur, total) {
       if (total > 0) UI.progress(cur, total);

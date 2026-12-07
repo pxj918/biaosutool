@@ -563,6 +563,19 @@ function go() {
   if (pdn) pdn.oninput = function () { nameDirty = !!pdn.value; updatePdfOut(); };
   var pdd = document.getElementById('pd-dir');
   if (pdd) pdd.oninput = updatePdfOut;
+  // 三个导出面板的输出文件夹默认填桌面路径（对齐收费版 DCgetDesktopPath）
+  try {
+    var defDir = ExportProcess.defaultDir();
+    if (defDir) {
+      var dirs = ['se-dir', 'sp-dir', 'pd-dir'];
+      for (var d = 0; d < dirs.length; d++) {
+        var di = document.getElementById(dirs[d]);
+        if (di) di.value = defDir;
+      }
+      updateSplitOut();
+      updatePdfOut();
+    }
+  } catch (eDir) {}
   setPdfScope('all');
   switchMode('page');
   syncStartState();

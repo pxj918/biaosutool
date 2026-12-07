@@ -84,25 +84,12 @@
     </div>
   </div>
 
-  <div class="card" data-open="0">
+  <!-- 入口卡片：点击进入独立操作页（对齐收费版 btjdgcl） -->
+  <div class="card" data-open="0" data-entry="titleOutline">
     <div class="card-hd">
       <span class="card-ic">标</span>
       <span class="card-tx"><span class="card-nm">标题 / 大纲处理</span><span class="card-sb">标题大纲互转、升降级、设为正文</span></span>
-      <span class="card-cv">▾</span>
-    </div>
-    <div class="card-bd">
-      <div class="rw"><span class="lb">范围</span>
-        <div class="seg" id="he-scope">
-          <button type="button" class="seg-btn active" data-v="all">全文</button>
-          <button type="button" class="seg-btn" data-v="sel">选中内容</button>
-        </div>
-      </div>
-      <button type="button" class="card-run alt" onclick="Convenient.headingOutline()">标题大纲互转</button>
-      <div class="foot-btns" style="margin-top:6px">
-        <button type="button" class="btn alt" onclick="Convenient.headingLevel({scope:Shell.segVal('he-scope'),dir:'up'})">升级一级</button>
-        <button type="button" class="btn alt" onclick="Convenient.headingLevel({scope:Shell.segVal('he-scope'),dir:'down'})">降级一级</button>
-      </div>
-      <button type="button" class="card-run" style="margin-top:6px" onclick="Convenient.toBody({scope:Shell.segVal('he-scope')})">设为正文（清除标题/大纲）</button>
+      <span class="card-cv entry-cv">›</span>
     </div>
   </div>
 
@@ -262,6 +249,7 @@
       hd.addEventListener('click', function () {
         if (kind === 'signature') window.location.href = 'signature.html';
         else if (kind === 'suoyinbiao') window.location.href = 'suoyinBiao.html';
+        else if (kind === 'titleOutline') window.location.href = 'titleOutline.html';
       });
     })(entries[i]);
   }

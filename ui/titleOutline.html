@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script src="errbar.js"></script>
+<meta charset="UTF-8">
+<title>标题及大纲处理</title>
+<script src="../js/utils.js"></script>
+<script src="../js/Convenient.js"></script>
+<script src="common.js"></script>
+<script src="shell.js"></script>
+<style>
+  /* 标题及大纲处理 —— 界面结构对齐收费版 btjdgcl.html */
+  html, body { height: 100%; }
+  body { font-family: "Microsoft YaHei", sans-serif; font-size: 13px; margin: 0; padding: 0;
+         background: #eef1f5; color: #333; display: flex; flex-direction: column; overflow: hidden; }
+  .top { flex: none; height: 46px; display: flex; align-items: center; gap: 9px; padding: 0 14px;
+         background: #fff; border-bottom: 1px solid #e3e8ef; }
+  .top .back { width: 24px; height: 26px; flex: none; border: none; background: transparent;
+         color: #1f4e9c; font-size: 22px; line-height: 1; cursor: pointer; padding: 0; }
+  .top .back:hover { background: #eef2f8; }
+  .top .logo { width: 24px; height: 24px; border-radius: 7px; flex: none; color: #fff;
+         background: linear-gradient(135deg,#3b7be0,#1f4e9c); display: flex;
+         align-items: center; justify-content: center; font-size: 13px; font-weight: bold; }
+  .top h1 { margin: 0; font-size: 14px; font-weight: 600; color: #20242b; }
+  .top .ready { margin-left: auto; font-size: 11px; color: #8a94a6; }
+
+  .scroll { flex: 1 1 auto; overflow-y: auto; min-height: 0; padding: 10px; }
+  .sec { background: #fff; border: 1px solid #e3e8ef; border-radius: 9px; margin-bottom: 10px; padding: 12px; }
+  .sec:last-child { margin-bottom: 0; }
+  .sec-hd { display: flex; align-items: flex-start; gap: 9px; margin-bottom: 10px; }
+  .sec-no { width: 22px; height: 22px; flex: none; border-radius: 6px; background: #1f4e9c;
+         color: #fff; font-size: 12px; font-weight: bold; display: flex;
+         align-items: center; justify-content: center; }
+  .sec-tx { flex: 1 1 auto; min-width: 0; }
+  .sec-nm { display: block; font-size: 13px; font-weight: bold; color: #2b3a4f; line-height: 1.3; }
+  .sec-sb { display: block; font-size: 11px; color: #7b8798; line-height: 1.4; margin-top: 2px; }
+  .sec-tag { flex: none; font-size: 10px; color: #1f4e9c; background: #e8f0fb;
+         padding: 2px 7px; border-radius: 9px; }
+  .rw { display: flex; align-items: center; gap: 7px; font-size: 12px; color: #5a6b82; margin: 7px 0; }
+  .lb { flex: none; color: #7b8798; font-size: 12px; min-width: 28px; }
+  .seg { display: inline-flex; gap: 2px; background: #e4e9f1; border-radius: 7px; padding: 2px; max-width: 100%; }
+  .seg-btn { border: none; background: transparent; padding: 5px 14px; font-size: 12px;
+         color: #5a6b82; border-radius: 5px; cursor: pointer; font-family: inherit; white-space: nowrap; }
+  .seg-btn.active { background: #fff; color: #1f4e9c; font-weight: bold; box-shadow: 0 1px 3px rgba(31,78,156,.18); }
+  .ex { font-size: 11px; color: #98a2b3; line-height: 1.6; margin: 8px 0 2px;
+         background: #f7f9fc; border-radius: 5px; padding: 6px 8px; }
+  .run { display: block; width: 100%; border: none; border-radius: 6px; padding: 9px;
+         font-size: 13px; font-weight: bold; background: #1f4e9c; color: #fff;
+         cursor: pointer; font-family: inherit; margin-top: 10px; }
+  .run:hover { background: #163c78; }
+  .run.alt { background: #eef4fd; color: #1f4e9c; border: 1px solid #cddcf3; }
+  .run.alt:hover { background: #dfeafb; }
+  .note { font-size: 11px; color: #8a94a6; line-height: 1.6; padding: 2px 4px 10px; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <button type="button" class="back" id="btnBackTop" title="返回便捷功能" aria-label="返回便捷功能">‹</button>
+  <span class="logo">标</span>
+  <h1>标题及大纲处理</h1>
+  <span class="ready">同学，早点下班！</span>
+</header>
+
+<div class="scroll">
+
+  <!-- 1 标题大纲互转 -->
+  <div class="sec">
+    <div class="sec-hd">
+      <span class="sec-no">1</span>
+      <span class="sec-tx"><span class="sec-nm">标题大纲互转</span><span class="sec-sb">样式和大纲级别对不上？双向对齐</span></span>
+      <span class="sec-tag">双向</span>
+    </div>
+    <div class="rw"><span class="lb">范围</span>
+      <div class="seg" id="to-scope">
+        <button type="button" class="seg-btn active" data-v="all">全文</button>
+        <button type="button" class="seg-btn" data-v="sel">选中内容</button>
+      </div>
+    </div>
+    <div class="ex">例：标题3 大纲为正文→补成3级；大纲2级→套「标题2」</div>
+    <button type="button" class="run" onclick="doOutline()">开始互转</button>
+  </div>
+
+  <!-- 2 去除标题 / 大纲级别 -->
+  <div class="sec">
+    <div class="sec-hd">
+      <span class="sec-no">2</span>
+      <span class="sec-tx"><span class="sec-nm">去除标题 / 大纲级别</span><span class="sec-sb">标题改回正文，原有格式保留</span></span>
+      <span class="sec-tag">清除</span>
+    </div>
+    <div class="rw"><span class="lb">范围</span>
+      <div class="seg" id="body-scope">
+        <button type="button" class="seg-btn active" data-v="all">全文</button>
+        <button type="button" class="seg-btn" data-v="sel">选中内容</button>
+      </div>
+    </div>
+    <div class="ex">标题样式和大纲级别一起清除<br>例：标题2 → 正文，加粗 / 字体 / 行距照旧</div>
+    <button type="button" class="run" onclick="doBody()">设为正文</button>
+  </div>
+
+  <!-- 3 升级 / 降级标题级别 -->
+  <div class="sec">
+    <div class="sec-hd">
+      <span class="sec-no">3</span>
+      <span class="sec-tx"><span class="sec-nm">升级 / 降级标题级别</span><span class="sec-sb">升级234→123，降级123→234；1不升、9不降</span></span>
+      <span class="sec-tag">级别</span>
+    </div>
+    <div class="rw"><span class="lb">方向</span>
+      <div class="seg" id="lv-dir">
+        <button type="button" class="seg-btn active" data-v="up">升级（+1）</button>
+        <button type="button" class="seg-btn" data-v="down">降级（-1）</button>
+      </div>
+    </div>
+    <div class="rw"><span class="lb">范围</span>
+      <div class="seg" id="lv-scope">
+        <button type="button" class="seg-btn active" data-v="all">全文</button>
+        <button type="button" class="seg-btn" data-v="sel">选中内容</button>
+      </div>
+    </div>
+    <button type="button" class="run alt" id="lvRun" onclick="doLevel()">升级一级</button>
+  </div>
+
+  <div class="note">处理前请先另存备份。互转按段落的「标题样式名 / 大纲级别」双向补齐；设为正文只清样式与大纲级别，保留加粗、字体、行距等直接格式。</div>
+</div>
+
+<script>
+  function back() { window.location.href = 'convenient.html'; }
+
+  // 方向切换时同步按钮文字
+  var dirSeg = document.getElementById('lv-dir');
+  if (dirSeg) dirSeg.onchange = function () {
+    var btn = document.getElementById('lvRun');
+    if (btn) btn.textContent = (Shell.segVal('lv-dir') === 'down') ? '降级一级' : '升级一级';
+  };
+
+  function doOutline() {
+    Convenient.headingOutline({ scope: Shell.segVal('to-scope') });
+  }
+  function doBody() {
+    Convenient.toBody({ scope: Shell.segVal('body-scope') });
+  }
+  function doLevel() {
+    Convenient.headingLevel({ scope: Shell.segVal('lv-scope'), dir: Shell.segVal('lv-dir') });
+  }
+
+  document.getElementById('btnBackTop').onclick = back;
+</script>
+</body>
+</html>

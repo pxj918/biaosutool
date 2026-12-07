@@ -142,6 +142,177 @@ var ImageProcess = {
     return { found: names.length, converted: converted, failed: failed };
   },
 
+  /* ---------------- 样式替换（逐行对照收费版 tupianchuli_common.js） ---------------- */
+
+  /**
+   * 按样式名从文档样式集合里取「样式对象」。
+   * ★ 不能把字符串直接赋给 .Style：本地 JSA 下会静默忽略，
+   *   表现就是界面报"已处理"，但图片所在段落样式根本没变。
+   *   收费版同样先取对象再赋值（getPicStyleByName）。
+   */
+  getStyleByName: function (doc, name) {
+    if (!name) return null;
+    try {
+      var n = doc.Styles.Count;
+      for (var i = 1; i <= n; i++) {
+        var s = null;
+        try { s = doc.Styles.Item(i); } catch (e) { continue; }
+        try {
+          if (String(s.NameLocal) === name || String(s.Name) === name) return s;
+        } catch (e2) {}
+      }
+    } catch (e3) {}
+    try { return doc.Styles.Item(name); } catch (e4) { return null; }
+  },
+
+  /**
+   * 统一取样式名：WPS 不同内核读回 .Style 有时给样式对象、有时给字符串，
+   * 两种都要认，否则写后校验会把"已经成功"误判成失败。
+   */
+  styleNameOf: function (s) {
+    if (!s) return '';
+    if (typeof s === 'string') return s;
+    try { return String(s.NameLocal || s.Name || ''); } catch (e) { return ''; }
+  },
+
+  /** 取指定字符位置上的单个字符（越界 / 取不到返回空串） */
+  charAt: function (doc, pos) {
+    if (pos < 0) return '';
+    try { return String(doc.Range(pos, pos + 1).Text || ''); } catch (e) { return ''; }
+  },
+
+  /** 不可见字符判定：控制符、各类空格、图片占位符 U+FFFC 都不算文字 */
+  charIsInvisible: function (c) {
+    if (!c) return true;
+    var n = c.charCodeAt(0);
+    if (n < 32) return true;
+    if (n === 127 || n === 160 || n === 173) return true;
+    if (n === 32 || n === 0x3000) return true;
+    if (n >= 0x2000 && n <= 0x200F) return true;
+    if (n >= 0x200B && n <= 0x200D) return true;
+    if (n === 0xFEFF || n === 0x2060) return true;
+    if (n === 0xFFFC) return true;
+    if (n >= 0xD800 && n <= 0xDFFF) return true;
+    return false;
+  },
+
+  /** 在指定字符位置插入段落标记；before=true 插到该位置之前 */
+  insertParaMarkAt: function (doc, pos, before) {
+    try {
+      var r = doc.Range(pos, pos);
+      if (before) r.InsertBefore('\r'); else r.InsertAfter('\r');
+      return true;
+    } catch (e) {}
+    try {
+      var r2 = doc.Range(pos, pos);
+      if (before) r2.InsertParagraphBefore(); else r2.InsertParagraphAfter();
+      return true;
+    } catch (e2) {}
+    return false;
+  },
+
+  /**
+   * 把范围内每张图片所在段落套用指定样式（收费版 applyPicStyle）。
+   *
+   * 分两趟，顺序不能合并：
+   *   ① 倒序插 ^p，把图片从同段文字里拆出来（相邻的多张图不拆，保留排版）；
+   *   ② 逐张重新 Item() 取对象套样式（三通道兜底）。
+   * ② 必须重新取对象：插 ^p 与前面的旋转都会让旧引用失效。
+   *
+   * 返回 { total, styled, split, flags }：flags 与范围内图片顺序一一对应，
+   * 1 = 该张图套样式成功，供调用方与其它操作的成功标记取并集。
+   */
+  applyPicStyle: function (doc, range, sty, skipTable) {
+    var res = { total: 0, styled: 0, split: 0, flags: [] };
+    var n = 0;
+    try { n = range.InlineShapes.Count; } catch (e) { return res; }
+
+    // 位置快照：判断左右紧邻的是不是另一张图（位置法，与占位字符表示无关）
+    var starts = {}, ends = {};
+    for (var q = 1; q <= n; q++) {
+      try {
+        var sq = range.InlineShapes.Item(q);
+        var tq = sq.Type;
+        if (tq !== 3 && tq !== 4) continue;
+        var qs = sq.Range.Start, qe = sq.Range.End;
+        if (qe <= qs) qe = qs + 1;
+        starts[qs] = 1;
+        ends[qe] = 1;
+      } catch (e2) {}
+    }
+
+    // 第一趟：倒序插 ^p（倒序保证插入不破坏尚未处理的图片位置）
+    var ids = [];
+    for (var i = n; i >= 1; i--) {
+      var pic = null;
+      try { pic = range.InlineShapes.Item(i); } catch (e3) { continue; }
+      if (!pic) continue;
+      var type = 0;
+      try { type = parseInt(pic.Type, 10); } catch (e4) { continue; }
+      if (type !== 3 && type !== 4) continue;
+      var pr = null;
+      try { pr = pic.Range; } catch (e5) { continue; }
+      if (skipTable && ImageProcess.isInTable(pr)) continue;
+      var s = 0, en = 0;
+      try { s = pr.Start; en = pr.End; } catch (e6) { continue; }
+      if (en <= s) en = s + 1;
+      ids.push(i);
+
+      var leftPic = !!ends[s], rightPic = !!starts[en];
+      // 右边紧挨文字 → 在文字前插 ^p
+      if (!rightPic && !ImageProcess.charIsInvisible(ImageProcess.charAt(doc, en)) &&
+          ImageProcess.insertParaMarkAt(doc, en, false)) res.split++;
+      // 左边紧挨文字 → 在文字后插 ^p
+      if (!leftPic && !ImageProcess.charIsInvisible(ImageProcess.charAt(doc, s - 1)) &&
+          ImageProcess.insertParaMarkAt(doc, s, true)) res.split++;
+    }
+    res.total = ids.length;
+    ids.reverse();
+
+    // 目标样式名，用于写后校验（本地 JSA 下赋值可能不抛错却没生效）
+    var targetName = ImageProcess.styleNameOf(sty);
+    res.target = targetName;
+    res.readback = [];   // 每张图套完样式后实际读回的样式名（诊断用）
+
+    // 第二趟：重新取对象，三条通道依次兜底（某些 WPS 内核对其中一条静默忽略）
+    for (var k = 0; k < ids.length; k++) {
+      try {
+        var rp = range.InlineShapes.Item(ids[k]).Range;
+        var para1 = null;
+        try { para1 = rp.Paragraphs.Item(1); } catch (eP) {}
+        var ok = false;
+        // ★ 通道顺序：字符串名优先（本地 JSA 下最稳），样式对象兜底
+        //   收费版用样式对象，但那是在线内核；本地 JSA 对字符串名支持更好。
+        if (!ok) { try { para1.Style = targetName; ok = true; } catch (e7) {} }
+        if (!ok) { try { para1.Style = sty; ok = true; } catch (e8) {} }
+        if (!ok) { try { rp.Paragraphs.Item(1).Range.Style = sty; ok = true; } catch (e9) {} }
+        if (!ok) { try { rp.Style = sty; ok = true; } catch (e10) {} }
+
+        // 写后校验：读回段落样式名（兼容"对象"和"字符串"两种返回）
+        var reached = false, seen = '';
+        if (para1) {
+          try { seen = ImageProcess.styleNameOf(para1.Style); } catch (eR) {}
+          reached = (targetName && seen === targetName);
+        }
+        res.readback.push(seen || '(读不到)');
+        // 读回不符 → 换剩下通道再试，每试一次都重新读回
+        if (!reached) {
+          try { para1.Style = sty; } catch (e11) {}
+          try { seen = ImageProcess.styleNameOf(para1.Style); } catch (eR2) {}
+          if (!seen || seen !== targetName) { try { rp.Style = targetName; } catch (e12) {} }
+          try { seen = ImageProcess.styleNameOf(para1.Style); } catch (eR3) {}
+          res.readback[res.readback.length - 1] = seen || '(读不到)';
+          reached = (targetName && seen === targetName);
+        }
+        // ★ 只有写后校验确认，才算真正套上；否则如实标记失败
+        if (ok && reached) { res.styled++; res.flags[k] = 1; }
+      } catch (e13) {
+        res.readback.push('(异常)');
+      }
+    }
+    return res;
+  },
+
   /* ---------------- 单张图片的操作 ---------------- */
 
   applyOne: function (item, p, doc) {
@@ -239,11 +410,8 @@ var ImageProcess = {
       } catch (e18) {}
     }
 
-    // 6. 样式替换（放最后：前面的旋转会改变对象引用）
-    if (p.style) {
-      try { o.Range.Paragraphs.Item(1).Style = p.style; did = true; }
-      catch (e19) { try { o.Range.Style = p.style; did = true; } catch (e20) {} }
-    }
+    // 样式替换已改为 runPlan 中独立的一趟（见 applyPicStyle）：
+    // 这里不再按字符串名赋值 —— 本地 JSA 下会静默失败却仍报成功。
 
     return did;
   },
@@ -283,16 +451,34 @@ var ImageProcess = {
         if (!(p.heightPt > 0)) { UI.status('未锁定比例时请填写有效的图片高度。', 'err'); if (done) done(0, 0); return 0; }
       }
     }
-    var hasOp = (p.sizeMode !== 'none' || p.colorMode !== 'none' || p.alignMode !== 'none' ||
-                 p.borderMode !== 'none' || p.rotMode !== 'none' || !!p.style || !!opts.floatToInline);
-    if (!hasOp) {
+    // ★ 样式必须按名字从文档里取到「样式对象」再赋值。
+    //   直接把 "正文" 这个字符串赋给 .Style，本地 JSA 下会静默忽略：
+    //   这就是"提示处理完成、图片段落却没变正文"的根因（收费版 getPicStyleByName 同款做法）。
+    var styObj = null;
+    if (p.style) {
+      styObj = ImageProcess.getStyleByName(doc, p.style);
+      if (!styObj) {
+        UI.status('错误：所选样式不存在（' + p.style + '），请点「刷新样式」后重新选择。', 'err');
+        if (done) done(0, 0);
+        return 0;
+      }
+    }
+    var hasLook = (p.sizeMode !== 'none' || p.colorMode !== 'none' || p.alignMode !== 'none' ||
+                   p.borderMode !== 'none' || p.rotMode !== 'none' || !!opts.floatToInline);
+    if (!hasLook && !styObj) {
       UI.status('请至少开启一项操作（尺寸 / 颜色 / 对齐 / 边框 / 旋转 / 样式替换），或勾选「浮动图转嵌入型」。', 'err');
       if (done) done(0, 0);
       return 0;
     }
 
     // 只读预扫描：浮动图 + 现有嵌入图
-    var names = opts.floatToInline ? ImageProcess.scanFloating(doc, range, opts.skipTable) : [];
+    // ★ 开启样式替换时自动把浮动图转为嵌入型：
+    //   浮动图所在的"段落样式"用户看不见（图上带控制点、不随段落排版），
+    //   用户点「样式替换=正文」的期望是让这类图变成正文排版的嵌入图。
+    //   收费版需手动勾「转为嵌入型」，这里按用户期望在样式替换时自动带上。
+    var convertForStyle = !!styObj && !opts.floatToInline;
+    var names = (opts.floatToInline || convertForStyle)
+                ? ImageProcess.scanFloating(doc, range, opts.skipTable) : [];
     var pics = ImageProcess.collectInline(range, opts.skipTable);
     if (!names.length && !pics.length) {
       UI.status(opts.skipTable ? '所选范围内没有找到可处理的图片（已勾选「跳过表格内的图片」）。' : '所选范围内没有找到可处理的图片。', 'err');
@@ -311,16 +497,86 @@ var ImageProcess = {
       return 0;
     }
 
-    UI.batch(pics, function (it) {
-      return ImageProcess.applyOne(it, p, doc) ? 1 : false;
-    }, '图片批量处理', function (n, total) {
-      setTimeout(function () {
-        var msg = '处理完成，共处理 ' + n + ' 张图片。';
-        if (conv.failed > 0) msg += ' 注意：' + conv.failed + ' 张浮动图片转换失败。';
-        UI.status(msg, 'ok');
-        if (done) done(n, total);
-      }, 260);
-    });
+    // 成功标记：外观趟按图片下标记，样式趟的 flags 与它取并集（同一张图只算一次）
+    var worked = [];
+    var styleRes = null;
+
+    function report() {
+      var count = 0;
+      for (var w = 0; w < pics.length; w++) { if (worked[w]) count++; }
+      // 若两批标记没能对齐，至少按样式趟实际套上的张数报，避免漏报
+      if (styleRes && styleRes.styled > count) count = styleRes.styled;
+
+      var msg;
+      if (count > 0) {
+        msg = '处理完成，共处理 ' + count + ' 张图片。';
+      } else if (styObj && styleRes && styleRes.total > 0) {
+        msg = '所选范围内找到 ' + styleRes.total + ' 张图片，但段落样式都没能套用成功。';
+        UI.status(msg, 'err');
+        if (done) done(0, pics.length);
+        return;
+      } else if (conv.converted > 0) {
+        UI.status('已把 ' + conv.converted + ' 张浮动图片转为嵌入型。', 'ok');
+        if (done) done(0, pics.length);
+        return;
+      } else {
+        UI.status('所选范围内找到 ' + pics.length + ' 张图片，但没能成功应用任何操作。', 'err');
+        if (done) done(0, pics.length);
+        return;
+      }
+
+      // ★ 诊断尾注：把真实读数显示出来，避免"提示成功但看着没变"的困惑
+      var diag = [];
+      diag.push('找到嵌入图 ' + pics.length + ' 张');
+      if (opts.skipTable) diag.push('已跳过表格内图片');
+      if (names.length && convertForStyle) {
+        diag.push('样式替换已自动把 ' + names.length + ' 张浮动图转为嵌入型');
+      } else if (names.length && !opts.floatToInline) {
+        diag.push('另有 ' + names.length + ' 张浮动图未处理（勾选「浮动图转嵌入型」才会参与）');
+      } else if (conv.failed > 0) {
+        diag.push(conv.failed + ' 张浮动图转换失败');
+      }
+      if (styleRes && styleRes.target) {
+        var rb = styleRes.readback || [];
+        var same = 0;
+        for (var d = 0; d < rb.length; d++) { if (rb[d] === styleRes.target) same++; }
+        diag.push('样式「' + styleRes.target + '」读回 ' + rb.join('/') +
+                  '（' + same + '/' + rb.length + ' 段确认）');
+        if (same === rb.length && rb.length > 0) {
+          diag.push('若看不出变化，多半是这些图片段落原本就是「' + styleRes.target + '」');
+        }
+      }
+      UI.status(msg + '（' + diag.join('；') + '）', 'ok');
+      if (done) done(count, pics.length);
+    }
+
+    // 样式替换单独跑一轮：必须放在外观趟之后，并从 range 重新取图片对象
+    // （旋转会把图片转浮动再转回，插 ^p 也会让旧引用失效）。
+    function runStyleRound() {
+      if (styObj) {
+        try {
+          styleRes = ImageProcess.applyPicStyle(doc, range, styObj, opts.skipTable) ||
+                     { total: 0, styled: 0, split: 0, flags: [] };
+          if (styleRes.flags) {
+            for (var z = 0; z < pics.length && z < styleRes.flags.length; z++) {
+              if (styleRes.flags[z]) worked[z] = 1;
+            }
+          }
+        } catch (eSty) {}
+      }
+      setTimeout(report, 260);
+    }
+
+    if (!hasLook) {
+      // 只开了样式替换：不跑无意义的外观趟，直接执行样式趟
+      UI.once(function () { runStyleRound(); return 1; }, '图片段落样式替换');
+    } else {
+      UI.batch(pics, function (it, i) {
+        var ok = ImageProcess.applyOne(it, p, doc);
+        if (ok) worked[i] = 1;
+        return ok ? 1 : false;
+      }, '图片批量处理', runStyleRound);
+    }
     return pics.length;
   },
 

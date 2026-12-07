@@ -5,12 +5,48 @@
  */
 var ExportProcess = {
 
+  /**
+   * 默认输出目录 = 桌面。
+   * 对齐收费版 DCgetDesktopPath()：WPS Env.GetDesktopPath → 环境变量 USERPROFILE →
+   * 源文档目录 → 临时目录；最终统一为 Windows 反斜杠风格并去掉末尾斜杠。
+   * 任一步拿不到就继续兜底，完全失败返回 ''（面板保留 placeholder，不填错路径）。
+   */
   defaultDir: function () {
+    var p = '';
+    // 1) WPS 2024+ 的 Env.GetDesktopPath（全局 wps 优先）
     try {
-      var app = Utils.getApplication();
-      var p = app.Env.GetAppDataPath();
-      return p;
-    } catch (e) { return ''; }
+      if (typeof wps !== 'undefined' && wps.Env && wps.Env.GetDesktopPath) {
+        p = String(wps.Env.GetDesktopPath() || '');
+      }
+    } catch (e) {}
+    if (!p) {
+      try {
+        var app = Utils.getApplication();
+        if (app && app.Env && app.Env.GetDesktopPath) p = String(app.Env.GetDesktopPath() || '');
+      } catch (e2) {}
+    }
+    // 2) 环境变量 USERPROFILE + Desktop
+    if (!p) {
+      try {
+        var sh = new ActiveXObject('WScript.Shell');
+        var up = String(sh.ExpandEnvironmentStrings('%USERPROFILE%') || '');
+        if (up && up.indexOf('%') < 0) p = up + '\\Desktop';
+      } catch (e3) {}
+    }
+    // 3) 源文档目录兜底
+    if (!p) {
+      try { p = String(Utils.getDoc().Path || ''); } catch (e4) {}
+    }
+    // 4) 临时目录兜底
+    if (!p) {
+      try { p = String(wps.Env.GetTempPath() || ''); } catch (e5) {}
+    }
+    // 去末尾斜杠（保留盘符根 C:\ 的情况），再统一反斜杠
+    p = String(p || '');
+    while (p.length > 3 && (p.charAt(p.length - 1) === '\\' || p.charAt(p.length - 1) === '/')) {
+      p = p.substring(0, p.length - 1);
+    }
+    return p.replace(/\//g, '\\');
   },
 
   /** 某个字符位置在第几页（用长度为 1 的范围，避免零长范围落在页首报上一页） */

@@ -9,6 +9,12 @@
 <script src="../js/CleanProcess.js"></script>
 <script src="common.js"></script>
 <script src="shell.js"></script>
+<style>
+/* 处理范围：选区检测提示框（与收费版一致） */
+.scope-tip{display:inline-flex;align-items:center;min-width:118px;height:30px;padding:0 10px;border:1px solid #e3e8ef;border-radius:6px;background:#f7f9fc;color:#8a94a6;font-size:11px;line-height:1.2}
+.scope-tip.ok{background:#e8f7ee;border-color:#c9e6d2;color:#2e7d32}
+.seg-btn:disabled{opacity:.45;cursor:not-allowed}
+</style>
 </head>
 <body>
 
@@ -20,9 +26,10 @@
   <div class="cfg">
     <span class="lb">范围</span>
     <div class="seg" id="cl-scope">
-      <button type="button" class="seg-btn active" data-v="all">全文</button>
-      <button type="button" class="seg-btn" data-v="sel">选中内容</button>
+      <button type="button" class="seg-btn active" data-v="all" id="scAll">全文</button>
+      <button type="button" class="seg-btn" data-v="sel" id="scSel" disabled>选中内容</button>
     </div>
+    <span class="scope-tip" id="scopeTip">在文档中选中内容后可切换</span>
   </div>
   <div class="warn">⚠ 批量清理不可撤销，处理前请先另存备份。清理过程中请勿滚动或编辑文档。</div>
 </div>
@@ -134,7 +141,52 @@
 </div>
 
 <script>
-function scope(){ return Shell.segVal('cl-scope'); }
+/* ---------- 处理范围：无选区时禁用「选中内容」，复刻收费版判定 ---------- */
+var scopeSel = false;
+function scope(){ return scopeSel ? 'sel' : 'all'; }
+
+/** 文档里此刻是否存在可用选区（wdSelectionNormal 及以上） */
+function canSelect(){
+  if(!Utils.hasDoc()) return false;
+  var sel = Utils.getSelection();
+  if(!sel) return false;
+  var st = 0;
+  try { st = sel.Type; } catch(e){ return false; }
+  return (st !== 0 && st !== 1);
+}
+
+/** 刷新按钮可用态与提示文字 */
+function refreshScope(){
+  var ok = canSelect();
+  var b = document.getElementById('scSel');
+  if(!ok && scopeSel){ scopeSel = false; }
+  if(b){ b.disabled = !ok; b.className = scopeSel ? 'seg-btn active' : 'seg-btn'; }
+  var a = document.getElementById('scAll');
+  if(a){ a.className = scopeSel ? 'seg-btn' : 'seg-btn active'; }
+  var tip = document.getElementById('scopeTip');
+  if(tip){
+    tip.innerHTML = ok ? '已检测到选区' : '在文档中选中内容后可切换';
+    tip.className = ok ? 'scope-tip ok' : 'scope-tip';
+  }
+}
+
+function bindScope(){
+  // 覆盖 shell.js 绑的通用 onclick（本监听器注册更晚，执行在 Shell.init 之后）
+  var scAll = document.getElementById('scAll');
+  if(scAll) scAll.onclick = function(){ scopeSel = false; refreshScope(); };
+  var scSel = document.getElementById('scSel');
+  if(scSel) scSel.onclick = function(){
+    if(this.disabled) return;
+    scopeSel = true; refreshScope();
+  };
+  refreshScope();
+  // 文档里的选区随时会变，定时刷新「选中内容」的可用状态（与收费版一致）
+  setInterval(refreshScope, 1200);
+}
+if(document.addEventListener) document.addEventListener('DOMContentLoaded', bindScope, false);
+else if(window.attachEvent) window.attachEvent('onload', bindScope);
+else bindScope();
+
 function doBlank(){
   var o={scope:scope(),keys:Shell.checks('bl',4)};
   UI.once(function(){ return CleanProcess.blank(o); }, '删除空白内容');

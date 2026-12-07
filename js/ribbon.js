@@ -26,6 +26,24 @@ function GetImage(control) {
 var Ribbon = {
   tp: null,
 
+  /**
+   * 任务窗格默认宽度（px）。
+   * 收费版固定 700 且锁死 MinWidth，显得很宽、拖不小；这里默认 440，
+   * 并把最小宽度下限放开（见 showTaskPane），用户可拖动窗格左边缘自由调节。
+   * 需要更大默认值时，可在控制台设置 window.BIAOSU_PANE_WIDTH = 数字。
+   */
+  defaultPaneWidth: function () {
+    var w = 440;
+    try {
+      if (typeof window !== 'undefined' && window && parseInt(window.BIAOSU_PANE_WIDTH, 10) > 0) {
+        w = parseInt(window.BIAOSU_PANE_WIDTH, 10);
+      }
+    } catch (e) {}
+    if (w < 280) w = 280;
+    if (w > 1200) w = 1200;
+    return w;
+  },
+
   /** 按钮 -> 面板页面映射 */
   PAGES: {
     btnImage: 'ui/image.html',
@@ -47,7 +65,7 @@ var Ribbon = {
     if (!id) { try { id = control.id; } catch (e2) {} }
 
     if (Ribbon.PAGES[id]) {
-      Ribbon.showTaskPane(Ribbon.PAGES[id], 700);
+      Ribbon.showTaskPane(Ribbon.PAGES[id], Ribbon.defaultPaneWidth());
       return;
     }
     if (id === 'btnManual') {
@@ -90,8 +108,11 @@ var Ribbon = {
       Ribbon.tp = pane;
       Ribbon.lastUrl = used;
       if (width) {
+        // 关键：MinWidth 只设一个很小的下限（不再等于 width），否则窗格被锁死、无法拖动调节。
+        // WPS 原生支持拖动任务窗格左边缘调整宽度，下限放开后即可自由缩放。
+        var minW = 280;
         var applyWidth = function () {
-          try { pane.MinWidth = width; } catch (e) {}
+          try { pane.MinWidth = minW; } catch (e) {}
           try { pane.Width = width; } catch (e) {}
         };
         applyWidth();
