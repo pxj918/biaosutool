@@ -29,6 +29,7 @@
 .up-msg.ok{color:#2e7d4f}.up-msg.err{color:#b94b4b}
 .up-warn{background:#fff8e6;border:1px solid #f0dfa8;border-radius:6px;padding:9px 11px;font-size:11px;color:#8a6d1f;line-height:1.7;margin-top:10px}
 .up-link{font-size:11px;color:#1F4E9C;word-break:break-all;user-select:text;background:#f5f8fd;border:1px solid #e3e8ef;border-radius:4px;padding:7px 9px;margin-top:6px}
+.up-manual{margin-top:6px;padding-top:2px;border-top:1px dashed #e3e8ef}
 .up-sec{font-size:12px;font-weight:700;color:#2b3a4f;margin:2px 0 8px}
 .up-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#c8d2e0;margin-right:6px;vertical-align:middle}
 .up-dot.live{background:#4caf50;box-shadow:0 0 0 3px rgba(76,175,80,.15)}
@@ -57,6 +58,13 @@
       更新时 WPS 会弹出一次「即将打开其他程序」的安全提示，请点「是」继续。<br>
       更新程序会先备份当前版本，完成后<b>需完全退出并重新打开 WPS</b> 生效。
     </div>
+
+    <div class="up-manual" id="manualBox">
+      <div class="up-sec" style="margin-top:12px">自动启动失败时 · 手动运行</div>
+      <div class="up-msg">复制下面路径，粘贴到资源管理器地址栏回车即可启动更新：</div>
+      <div class="up-link" id="batPath">—</div>
+      <button type="button" class="btn sm alt" style="margin-top:8px" onclick="copyBat()">复制更新程序路径</button>
+    </div>
   </div>
 
   <div class="up-card">
@@ -78,8 +86,11 @@
 var V = window.BIAOSU_VERSION || { version: '?', repo: 'https://github.com/pxj918/biaosutool', notes: [] };
 var REPO = V.repo || 'https://github.com/pxj918/biaosutool';
 var API = 'https://api.github.com/repos/pxj918/biaosutool';
-var STATUS = '';   // WPS 面板所在目录（file:// 或本地路径）
+var STATUS = '';   // file:/// 形式目录，供 XHR 读 status.json
+var WIN_DIR = '';  // 纯 Windows 路径，供 ShellExecute 启动外部程序
+var BAT_PATH = ''; // 一键更新.bat 的 Windows 全路径
 var timer = null;
+var watchdog = null;
 
 function $(id) { return document.getElementById(id); }
 
@@ -103,7 +114,13 @@ function init() {
     if (m) {
       var dir = m[2];
       STATUS = (m[1] || '') + dir + '/update/';
-      $('addonPath').textContent = decodeURIComponent(dir);
+      var dec = decodeURIComponent(dir);
+      // 转成 Windows 路径：/C:/... -> C:\...
+      WIN_DIR = dec.replace(/\//g, '\\').replace(/^\\/, '');
+      if (WIN_DIR.charAt(WIN_DIR.length - 1) !== '\\') WIN_DIR += '\\';
+      BAT_PATH = WIN_DIR + 'update\\一键更新.bat';
+      $('addonPath').textContent = dec;
+      $('batPath').textContent = BAT_PATH;
     }
   } catch (e) {}
 
@@ -155,31 +172,55 @@ function setMsg(t, cls) {
   el.className = 'up-msg' + (cls ? ' ' + cls : '');
 }
 
-/** 启动外部更新器：OAAssist.ShellExecute 两参数签名（会弹一次安全提示） */
+/**
+ * 启动外部更新器。
+ * ★实测坑（v8.6.2）：ShellExecute 第一个参数必须是 Windows 路径，不能传 file:/// URL
+ *   —— 那样调用不抛异常但根本不启动，面板空轮询像卡死（v8.6 就是这个 bug）。
+ *   签名：ShellExecute(路径, 参数)。直接把 bat 全路径作为第一个参数，按文件关联执行；
+ *   第二个参数可带 /select 让 explorer 打开所在文件夹（这里不需要）。
+ *   另加看门狗：10 秒内读不到 status.json 就判启动失败，恢复按钮并引导手动运行。
+ */
 function doUpdate() {
-  var bat = STATUS + '一键更新.bat';
   setMsg('正在启动更新程序…');
   var launched = false, err = '';
+  if (!BAT_PATH) {
+    setMsg('无法定位加载项目录，请用下方「复制更新程序路径」手动运行。', 'err');
+    return;
+  }
   try {
     if (typeof wps !== 'undefined' && wps.OAAssist && wps.OAAssist.ShellExecute) {
-      wps.OAAssist.ShellExecute(bat, '');
+      // 直接传 bat 的 Windows 全路径（不是 file:/// URL）——按文件关联执行
+      wps.OAAssist.ShellExecute(BAT_PATH, '');
       launched = true;
     }
   } catch (e) { err = (e && e.message) || String(e); }
   if (!launched) {
-    // 兜底：把 bat 路径复制到剪贴板并提示手动运行
-    copyText(bat);
-    setMsg('无法自动启动（' + err + '）。已复制更新程序路径，请在资源管理器地址栏粘贴回车运行。', 'err');
+    copyText(BAT_PATH);
+    setMsg('无法自动启动（' + (err || '接口不可用') + '）。已复制更新程序路径，请在资源管理器地址栏粘贴回车运行。', 'err');
     return;
   }
   $('btnUpdate').disabled = true;
   $('bar').style.display = 'block';
-  setMsg('更新程序已启动，请在弹出的窗口查看进度…');
-  startPoll();
+  $('barFill').style.width = '3%';
+  setMsg('已发出启动指令，请在弹出的安全提示点「是」…');
+
+  // 看门狗：若 10 秒内始终读不到 status.json，判定未真正启动
+  var alive = false;
+  if (watchdog) clearTimeout(watchdog);
+  watchdog = setTimeout(function () {
+    if (!alive && $('btnUpdate').disabled) {
+      $('btnUpdate').disabled = false;
+      $('barFill').style.width = '0%';
+      copyText(BAT_PATH);
+      setMsg('未检测到更新程序运行（可能安全提示被拒绝或自动启动被拦截）。已复制路径，请在资源管理器地址栏粘贴回车手动运行。', 'err');
+    }
+  }, 10000);
+
+  startPoll(function () { alive = true; });
 }
 
-/** 轮询 status.json 显示进度（WPS 旧内核下 XHR 读本地文件可能失败，失败不影响外部窗口） */
-function startPoll() {
+/** 轮询 status.json 显示进度；onAlive 表示确认更新器已运行 */
+function startPoll(onAlive) {
   if (timer) clearInterval(timer);
   var ticks = 0;
   timer = setInterval(function () {
@@ -188,9 +229,12 @@ function startPoll() {
       var xhr = new XMLHttpRequest();
       xhr.open('GET', STATUS + 'status.json?t=' + (new Date().getTime()), true);
       xhr.onreadystatechange = function () {
-        if (xhr.readyState !== 4 || xhr.status !== 200 && xhr.status !== 0) return;
+        if (xhr.readyState !== 4) return;
+        if (xhr.status !== 200 && xhr.status !== 0) return;
         try {
           var s = JSON.parse(xhr.responseText);
+          if (onAlive) { onAlive(); onAlive = null; }   // 读到状态 = 更新器确实在跑
+          if (watchdog) { clearTimeout(watchdog); watchdog = null; }
           if (typeof s.percent === 'number') $('barFill').style.width = s.percent + '%';
           if (s.message) setMsg(s.message, s.state === 'error' ? 'err' : (s.state === 'done' ? 'ok' : ''));
           if (s.state === 'done' || s.state === 'error') {
@@ -202,8 +246,14 @@ function startPoll() {
       };
       xhr.send();
     } catch (e) {}
-    if (ticks > 600) { clearInterval(timer); timer = null; $('btnUpdate').disabled = false; }
+    // 兜底：最多轮询 5 分钟后自动恢复按钮，绝不永久卡死
+    if (ticks > 300) { clearInterval(timer); timer = null; $('btnUpdate').disabled = false; }
   }, 1000);
+}
+
+function copyBat() {
+  if (BAT_PATH) { copyText(BAT_PATH); setMsg('更新程序路径已复制，粘贴到资源管理器地址栏回车运行', 'ok'); }
+  else setMsg('无法定位路径，请到加载项目录的 update 文件夹手动运行「一键更新.bat」', 'err');
 }
 
 function copyRepo() { copyText(REPO); setMsg('仓库地址已复制', 'ok'); }

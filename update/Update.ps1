@@ -101,6 +101,9 @@ $zipPath = Join-Path $tmpDir 'update.zip'
 $extractDir = Join-Path $tmpDir 'extract'
 $backupDir = ''
 
+# 先清掉上次运行残留的状态文件，避免面板读到旧 done 误判
+if (Test-Path $STATUS_FILE) { Remove-Item $STATUS_FILE -Force -ErrorAction SilentlyContinue }
+
 $form.Show()
 Write-Status 'init' 2 '初始化更新程序…' 'running'
 [System.Windows.Forms.Application]::DoEvents()
