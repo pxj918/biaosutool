@@ -119,7 +119,9 @@ try {
     try {
       Write-Status 'download' 5 ('正在下载更新包（' + $(if ($url -match 'ghproxy') {'镜像通道'} else {'GitHub 通道'}) + '）…') 'running'
       $wc = New-Object System.Net.WebClient
-      $wc.Timeout = 120000
+      # 注意：System.Net.WebClient 没有 Timeout 属性，赋值会抛异常导致下载中断。
+      # 超时改由下方 while 循环里的 Stopwatch 看门狗控制（180 秒）。
+      try { $wc.Headers.Add('User-Agent', 'BiaoShuToolbox') } catch {}
       # 字节级进度
       $wc.DownloadProgressChanged += {
         param($sender, $e)
@@ -133,7 +135,15 @@ try {
         } catch {}
       }
       $wc.DownloadFileAsync([Uri]$url, $zipPath)
-      while ($wc.IsBusy) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 80 }
+      $watch = [System.Diagnostics.Stopwatch]::StartNew()
+      while ($wc.IsBusy) {
+        [System.Windows.Forms.Application]::DoEvents()
+        Start-Sleep -Milliseconds 80
+        if ($watch.Elapsed.TotalSeconds -gt 180) {
+          $wc.CancelAsync()
+          throw '下载超时（超过 180 秒）'
+        }
+      }
       $wc.Dispose()
       if ((Test-Path $zipPath) -and ((Get-Item $zipPath).Length -gt 10000)) {
         $downloaded = $true
@@ -206,8 +216,8 @@ try {
   $form.Hide()
   Write-Status 'error' 0 ('更新失败：' + $errMsg) 'error'
   $failMsg = '更新失败：' + [Environment]::NewLine + $errMsg + [Environment]::NewLine + [Environment]::NewLine
-  $failMsg += '可能原因：网络无法访问 GitHub。' + [Environment]::NewLine
-  $failMsg += '可手动到 https://github.com/' + $REPO_OWNER + '/' + $REPO_NAME + ' 下载后覆盖安装目录。' + [Environment]::NewLine + [Environment]::NewLine
+  $failMsg += '上方为具体错误原因，请优先根据它判断（不一定是网络问题）。' + [Environment]::NewLine
+  $failMsg += '如需手动更新：https://github.com/' + $REPO_OWNER + '/' + $REPO_NAME + ' 下载后覆盖安装目录。' + [Environment]::NewLine + [Environment]::NewLine
   $failMsg += '当前版本未受影响（备份：' + $(if ($backupDir) {$backupDir} else {'尚未创建'}) + '）。'
   [System.Windows.Forms.MessageBox]::Show($failMsg, '标书工具箱 - 更新失败', 'OK', 'Warning')
 } finally {
