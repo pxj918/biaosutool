@@ -175,8 +175,9 @@ try {
   $i = 0
   foreach ($f in $files) {
     $rel = $f.FullName.Substring($srcRoot.FullName.Length).TrimStart('\', '/')
-    # 跳过版本控制/打包中间文件
+    # 跳过版本控制/打包中间文件及仓库特有的说明文件
     if ($rel -match '(^|/)(\.git|dist|\.workbuddy)(/|$)') { continue }
+    if ($rel -eq 'README.md' -or $rel -eq 'publish.xml.example') { continue }
     $dst = Join-Path $ADDON_DIR ($rel -replace '/', '\')
     $dstDir = Split-Path -Parent $dst
     if (-not (Test-Path $dstDir)) { New-Item -ItemType Directory -Path $dstDir -Force | Out-Null }
