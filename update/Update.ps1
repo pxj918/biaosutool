@@ -113,43 +113,55 @@ try {
   New-Item -ItemType Directory -Path $extractDir -Force | Out-Null
 
   # --- 1. 下载 zipball ---
+  # ★ 用 HttpWebRequest 同步分块读，不用 WebClient：
+  #   - WebClient 没有 Timeout 属性；且其 DownloadProgressChanged 在 PowerShell 里
+  #     不能用 += 绑定（+= 被当成属性赋值，报「找不到属性 DownloadProgressChanged」），
+  #     DownloadFileAsync 在本机还会静默返回 0 字节。
+  #   - HttpWebRequest 有真正的 Timeout/ReadWriteTimeout，分块读天然带字节进度，
+  #     无事件、无异步回调，最稳。
   $downloaded = $false
   $lastErr = ''
   foreach ($url in $ZIP_URLS) {
     try {
       Write-Status 'download' 5 ('正在下载更新包（' + $(if ($url -match 'ghproxy') {'镜像通道'} else {'GitHub 通道'}) + '）…') 'running'
-      $wc = New-Object System.Net.WebClient
-      # 注意：System.Net.WebClient 没有 Timeout 属性，赋值会抛异常导致下载中断。
-      # 超时改由下方 while 循环里的 Stopwatch 看门狗控制（180 秒）。
-      try { $wc.Headers.Add('User-Agent', 'BiaoShuToolbox') } catch {}
-      # 字节级进度
-      $wc.DownloadProgressChanged += {
-        param($sender, $e)
-        try {
-          $p = 5 + [int]($e.ProgressPercentage * 0.55)   # 下载占 5%~60%
-          $script:progressBar.Value = [Math]::Min(60, [Math]::Max(5, $p))
-          $recv = [math]::Round($e.BytesReceived / 1MB, 2)
-          $tot  = [math]::Round($e.TotalBytesToReceive / 1MB, 2)
-          $script:lblStatus.Text = ('正在下载更新包… ' + $recv + ' / ' + $tot + ' MB')
+      if (Test-Path $zipPath) { Remove-Item $zipPath -Force -ErrorAction SilentlyContinue }
+
+      $req = [System.Net.HttpWebRequest]::Create($url)
+      $req.Timeout = 180000
+      $req.ReadWriteTimeout = 180000
+      try { $req.UserAgent = 'BiaoShuToolbox' } catch {}
+      try { $req.AllowAutoRedirect = $true; $req.MaximumAutomaticRedirections = 10 } catch {}
+      $resp = $req.GetResponse()
+      $totalBytes = 0
+      try { $totalBytes = [int64]$resp.ContentLength } catch { $totalBytes = -1 }
+      $stream = $resp.GetResponseStream()
+      $fs = [System.IO.File]::Create($zipPath)
+      $buf = New-Object byte[] 65536
+      $readTotal = [int64]0
+      $lastUiTick = 0
+      while (($n = $stream.Read($buf, 0, $buf.Length)) -gt 0) {
+        $fs.Write($buf, 0, $n)
+        $readTotal += $n
+        # 每 ~0.2 秒刷新一次 UI，避免每块都 DoEvents 拖慢下载
+        if (($readTotal - $lastUiTick) -gt 524288) {
+          $lastUiTick = $readTotal
+          $pct = 5
+          if ($totalBytes -gt 0) { $pct = 5 + [int]($readTotal * 55 / $totalBytes) }
+          else { $pct = 5 + [int](($readTotal / 1MB) * 5) }   # 无 Content-Length 时按 MB 估算，封顶前缓慢增长
+          $script:progressBar.Value = [Math]::Min(60, [Math]::Max(5, $pct))
+          $script:lblStatus.Text = ('正在下载更新包… ' + [math]::Round($readTotal / 1MB, 2) + ' MB' + $(if ($totalBytes -gt 0) {' / ' + [math]::Round($totalBytes / 1MB, 2) + ' MB'}))
           [System.Windows.Forms.Application]::DoEvents()
-        } catch {}
-      }
-      $wc.DownloadFileAsync([Uri]$url, $zipPath)
-      $watch = [System.Diagnostics.Stopwatch]::StartNew()
-      while ($wc.IsBusy) {
-        [System.Windows.Forms.Application]::DoEvents()
-        Start-Sleep -Milliseconds 80
-        if ($watch.Elapsed.TotalSeconds -gt 180) {
-          $wc.CancelAsync()
-          throw '下载超时（超过 180 秒）'
         }
       }
-      $wc.Dispose()
+      $fs.Close()
+      $stream.Close()
+      $resp.Close()
+
       if ((Test-Path $zipPath) -and ((Get-Item $zipPath).Length -gt 10000)) {
         $downloaded = $true
         break
       }
-      $lastErr = '下载文件过小或为空'
+      $lastErr = '下载文件过小或为空（' + $readTotal + ' 字节）'
     } catch {
       $lastErr = $_.Exception.Message
       if (Test-Path $zipPath) { Remove-Item $zipPath -Force -ErrorAction SilentlyContinue }
