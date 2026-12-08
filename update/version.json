@@ -1,9 +1,8 @@
 {
-  "version": "8.8.4",
+  "version": "8.8.5",
   "date": "2026-12-08",
   "repo": "https://github.com/pxj918/biaosutool",
   "notes": [
-    "修复外部更新器：改用 HttpWebRequest 分块下载，彻底解决事件绑定与 0 字节下载问题",
-    "进度条按已下载字节实时刷新，超时由真实 Timeout 属性控制"
+    "清理安装与使用说明中的第三方产品字眼，改为中性表述"
   ]
 }
