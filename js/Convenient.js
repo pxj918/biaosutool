@@ -142,31 +142,156 @@ var Convenient = {
   },
 
   /* ---------------- 目录处理 ---------------- */
+
+  /**
+   * 段落是否带「标题级别」（会被目录 / 导航窗格收录）。
+   * 对齐收费版 xh_headingNumbering.js 的 headingLevelOf：
+   *   ① OutlineLevel 1~9；② 样式名 标题N / Heading N；③ 裸「标题」= 1 级。
+   */
+  _headingLevel: function (p) {
+    var lv = 0;
+    try { lv = Number(p.OutlineLevel) || 0; } catch (e) {}
+    if (lv >= 1 && lv <= 9) return lv;
+    var sn = Convenient._styleName(p);
+    var m = /^(?:\u6807\u9898|heading)\s*([1-9])$/i.exec(sn);
+    if (m) return parseInt(m[1], 10);
+    if (/^(?:\u6807\u9898|heading)\s*$/i.test(sn)) return 1;
+    return 0;
+  },
+
+  /** 样式名：WPS 不同内核 .Style 可能是对象或字符串 */
+  _styleName: function (p) {
+    try {
+      var s = p.Style;
+      if (typeof s === 'string') return s;
+      if (s) return String(s.NameLocal || s.Name || '');
+    } catch (e) {}
+    return '';
+  },
+
+  /** 目录条目样式（目录 1 / TOC 1）：大纲级别也是 1~9，必须排除 */
+  _isTocStyle: function (sn) {
+    return /^(?:\u76ee\u5f55|toc)\s*\d*$/i.test(String(sn == null ? '' : sn));
+  },
+
+  /** 把段落降级为正文：清除标题样式 + 大纲级别，使目录 / 导航窗格不再收录 */
+  _demoteToBody: function (p) {
+    var done = false;
+    try { p.Style = '\u6b63\u6587'; done = true; } catch (e) {}
+    if (!done) { try { p.Style = 'Normal'; done = true; } catch (e2) {} }
+    try { p.OutlineLevel = 10; } catch (e3) {} // wdOutlineLevelBodyText
+    return done;
+  },
+
+  /**
+   * 清除目录上的图片。
+   * ★ 收费版语义：目录里出现图片，根因是「正文里带标题样式的图片段落」被目录收录。
+   *   正确处理 = 把这些段落降级为正文（不删图片本身），刷新目录后图片项自然消失。
+   *   旧实现去 TOC 域里删 InlineShapes —— 目录域里通常没有图片对象，永远处理 0 处。
+   */
   clearTocImages: function () {
     var d = Utils.getDoc();
-    var n = 0;
+    if (!d) { Utils.alert('\u672a\u6253\u5f00\u6587\u6863\u3002'); return 0; }
+    var n = 0, skipped = 0;
+
+    /* ① 主路径：正文中带标题级别且含图片的段落 → 降级为正文 */
+    try {
+      var ps = d.Content.Paragraphs;
+      for (var i = ps.Count; i >= 1; i--) {
+        var p = null;
+        try { p = ps.Item(i); } catch (e0) { continue; }
+        if (!p) continue;
+        var sn = Convenient._styleName(p);
+        if (!Convenient._headingLevel(p) || Convenient._isTocStyle(sn)) continue;
+        var pics = 0;
+        try { pics = Number(p.Range.InlineShapes.Count) || 0; } catch (e1) {}
+        if (!pics) { try { pics = Number(p.Range.ShapeRange.Count) || 0; } catch (e2) {} }
+        if (!pics) {
+          try {
+            var shs = d.Shapes;
+            var st = Number(p.Range.Start), en = Number(p.Range.End);
+            for (var q = 1; q <= shs.Count; q++) {
+              try {
+                var a = Number(shs.Item(q).Anchor.Start);
+                if (a >= st && a <= en) { pics++; break; }
+              } catch (e3) {}
+            }
+          } catch (e4) {}
+        }
+        if (!pics) continue;
+        if (Convenient._demoteToBody(p)) n++; else skipped++;
+      }
+    } catch (e5) {}
+
+    /* ② 补充路径：目录域里若真有图片对象，照旧删除 */
     try {
       var flds = d.TablesOfContents;
-      for (var i = 1; i <= flds.Count; i++) {
-        var ins = flds.Item(i).Range.InlineShapes;
-        for (var j = ins.Count; j >= 1; j--) { try { ins.Item(j).Delete(); n++; } catch (e) {} }
+      for (var t = 1; t <= flds.Count; t++) {
+        var ins = flds.Item(t).Range.InlineShapes;
+        for (var j = ins.Count; j >= 1; j--) {
+          try { ins.Item(j).Delete(); n++; } catch (e6) {}
+        }
       }
-    } catch (e) {}
-    if (n === 0) Utils.alert('目录（TOC 域）中未发现图片。');
+    } catch (e7) {}
+
+    if (n === 0 && skipped === 0) {
+      Utils.alert('\u672a\u53d1\u73b0\u5e26\u6807\u9898\u6837\u5f0f\u7684\u56fe\u7247\u6bb5\u843d\u3002\u82e5\u76ee\u5f55\u4ecd\u663e\u793a\u56fe\u7247\uff0c\u8bf7\u5148\u5237\u65b0\u76ee\u5f55\uff08F9\uff09\u3002');
+    }
     return n;
   },
 
+  /**
+   * 清除目录导航空白。
+   * ★ 收费版语义：导航窗格 / 目录里出现空白项，根因是「正文里带标题样式但文字为空」的段落。
+   *   正确处理 = 把这些段落降级为正文（保留段落本身，不删内容），刷新后空白项自然消失。
+   *   旧实现把空标题段落整个删除 —— 会连带删掉用户可能需要的空行，且没覆盖「降级」这一正解。
+   */
   clearTocBlank: function () {
-    var n = 0;
+    var d = Utils.getDoc();
+    if (!d) { Utils.alert('\u672a\u6253\u5f00\u6587\u6863\u3002'); return 0; }
+    var n = 0, skipped = 0;
+
+    /** 文字看起来是「空」：段落标记 / 空格 / 制表符 / 全角空格 / 点线前导符 / 图片占位符 */
+    function blankish(txt) {
+      return String(txt == null ? '' : txt)
+        .replace(/[\s\u3000\u00a0\u2007\u202f\u200b-\u200f\ufeff.。\u00b7\u2026_\-—\ufffc]/g, '') === '';
+    }
+
+    /* ① 主路径：正文中带标题级别但文字为空的段落 → 降级为正文 */
     try {
-      var flds = Utils.getDoc().TablesOfContents;
-      for (var i = 1; i <= flds.Count; i++) {
-        var ps = flds.Item(i).Range.Paragraphs;
-        for (var j = ps.Count; j >= 1; j--) {
-          try { if (Utils.isBlankParagraph(ps.Item(j))) { ps.Item(j).Range.Delete(); n++; } } catch (e) {}
+      var ps = d.Content.Paragraphs;
+      for (var i = ps.Count; i >= 1; i--) {
+        var p = null;
+        try { p = ps.Item(i); } catch (e0) { continue; }
+        if (!p) continue;
+        var sn = Convenient._styleName(p);
+        if (!Convenient._headingLevel(p) || Convenient._isTocStyle(sn)) continue;
+        var txt = '';
+        try { txt = String(p.Range.Text || ''); } catch (e1) {}
+        if (!blankish(txt)) continue;
+        if (Convenient._demoteToBody(p)) n++; else skipped++;
+      }
+    } catch (e2) {}
+
+    /* ② 补充路径：目录域内残留的空白段落降级（不删，避免破坏域结构） */
+    try {
+      var flds = d.TablesOfContents;
+      for (var t = 1; t <= flds.Count; t++) {
+        var tps = flds.Item(t).Range.Paragraphs;
+        for (var j = tps.Count; j >= 1; j--) {
+          try {
+            var tp = tps.Item(j);
+            var tt = '';
+            try { tt = String(tp.Range.Text || ''); } catch (e3) {}
+            if (blankish(tt) && Convenient._demoteToBody(tp)) n++;
+          } catch (e4) {}
         }
       }
-    } catch (e) {}
+    } catch (e5) {}
+
+    if (n === 0 && skipped === 0) {
+      Utils.alert('\u672a\u53d1\u73b0\u5e26\u6807\u9898\u6837\u5f0f\u7684\u7a7a\u767d\u6bb5\u843d\u3002\u82e5\u5bfc\u822a\u7a97\u683c\u4ecd\u6709\u7a7a\u767d\u9879\uff0c\u8bf7\u5148\u5237\u65b0\u76ee\u5f55\uff08F9\uff09\u3002');
+    }
     return n;
   },
 

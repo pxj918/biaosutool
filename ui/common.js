@@ -25,6 +25,193 @@ var COLOR_CHIPS = [
   ['深蓝','#1F4E9C'],['紫','#7030A0'],['浅蓝底','#D9E2F3'],['浅黄底','#FFF2CC']
 ];
 
+/* ============================================================
+ * CKit：公共取色（对齐收费版 ColorKit.chips / bindPicker / openPicker）
+ * ★ 为什么不用 <input type=color>：WPS 内嵌浏览器里原生色板弹在左上角、
+ *   没有确定按钮，还带吸管（WPS 拿不到屏幕捕获权限）。故色块走事件委托、
+ *   取色走纯 DOM 浮层；原生 color input 只作为值域保留。
+ * ============================================================ */
+var CKit = (function () {
+  var STYLE_ID = 'ckitStyle';
+  var GREY = ['#000000', '#3F3F3F', '#7F7F7F', '#BFBFBF', '#DFDFDF', '#EFEFEF', '#FFFFFF'];
+  var HUES = [null, '#4472C4', '#5B9BD5', '#4BACC6', '#70AD47',
+              '#FFC000', '#ED7D31', '#C00000', '#D9537E', '#8064A2'];
+  var SHADES = [-0.62, -0.38, -0.16, 0, 0.45, 0.72, 0.86];
+  function mix(hex, ratio) {
+    var h = String(hex).replace('#', ''), out = '#';
+    for (var i = 0; i < 3; i++) {
+      var v = parseInt(h.substr(i * 2, 2), 16);
+      if (isNaN(v)) { return hex; }
+      v = ratio < 0 ? Math.round(v * (1 + ratio)) : Math.round(v + (255 - v) * ratio);
+      out += (v < 16 ? '0' : '') + v.toString(16);
+    }
+    return out.toUpperCase();
+  }
+  var PALETTE = (function () {
+    var rows = [];
+    for (var r = 0; r < SHADES.length; r++) {
+      var row = [];
+      for (var c = 0; c < HUES.length; c++) row.push(c === 0 ? GREY[r] : mix(HUES[c], SHADES[r]));
+      rows.push(row);
+    }
+    return rows;
+  })();
+  var QUICK = COLOR_CHIPS.map(function (x) { return x[1]; });
+
+  function ensureStyle() {
+    if (document.getElementById(STYLE_ID)) return;
+    var css = '.ckit-pop{position:fixed;z-index:10000;width:250px;background:#fff;border:1px solid #c9d2de;border-radius:7px;box-shadow:0 6px 20px rgba(31,78,156,.18);padding:10px;display:none;font-family:inherit}'
+      + '.ckit-pop.open{display:block}'
+      + '.ckit-pop .t{font-size:12px;color:#4a5a70;margin-bottom:7px}'
+      + '.ckit-pop .grid{display:grid;grid-template-columns:repeat(10,1fr);gap:3px}'
+      + '.ckit-pop .grid button{width:100%;height:17px;border:1px solid #d5dce6;border-radius:2px;padding:0;cursor:pointer}'
+      + '.ckit-pop .grid button.on{outline:2px solid #1f4e9c;outline-offset:1px}'
+      + '.ckit-pop .in{display:flex;align-items:center;gap:6px;margin-top:9px}'
+      + '.ckit-pop .in input[type=text]{flex:1 1 auto;min-width:0;border:1px solid #c9d2de;border-radius:4px;padding:3px 6px;font-size:12px;font-family:inherit}'
+      + '.ckit-pop .ft{display:flex;justify-content:flex-end;gap:6px;margin-top:9px}'
+      + '.ckit-pop .ft button{border:1px solid #c9d2de;background:#f7f9fc;border-radius:4px;padding:3px 10px;font-size:12px;color:#5a6b82;cursor:pointer;font-family:inherit}'
+      + '.ckit-pop .ft button.pri{background:#1f4e9c;border-color:#1f4e9c;color:#fff}'
+      + '.ck.sel{border:2px solid #1f4e9c!important;box-shadow:0 0 0 1px #fff inset,0 0 0 2px #1f4e9c}';
+    var st = document.createElement('style');
+    st.id = STYLE_ID;
+    try { st.appendChild(document.createTextNode(css)); } catch (e) { st.textContent = css; }
+    (document.head || document.body).appendChild(st);
+  }
+
+  function normalize(v) {
+    var s = String(v === null || v === undefined ? '' : v);
+    var m = /#\s*([0-9a-fA-F]{6})(?![0-9a-fA-F])/.exec(s);
+    if (m) { return '#' + m[1].toUpperCase(); }
+    m = /#\s*([0-9a-fA-F]{3})(?![0-9a-fA-F])/.exec(s);
+    if (m) { return ('#' + m[1].charAt(0) + m[1].charAt(0) + m[1].charAt(1) + m[1].charAt(1) + m[1].charAt(2) + m[1].charAt(2)).toUpperCase(); }
+    m = /^\s*([0-9a-fA-F]{6})\s*$/.exec(s);
+    if (m) { return '#' + m[1].toUpperCase(); }
+    return null;
+  }
+
+  var ctx = null;
+  function closePicker() {
+    var p = document.getElementById('ckitPop');
+    if (p) p.className = 'ckit-pop';
+    ctx = null;
+  }
+  function place(pop, anchor) {
+    var r = (anchor && anchor.getBoundingClientRect) ? anchor.getBoundingClientRect() : { left: 0, top: 0, bottom: 0 };
+    var w = 250, h = 250, left = r.left || 0, top = (r.bottom || 0) + 4;
+    var iw = window.innerWidth || 1024, ih = window.innerHeight || 768;
+    if (left + w > iw - 6) left = iw - w - 6;
+    if (top + h > ih - 6) top = Math.max(6, (r.top || 0) - h - 4);
+    pop.style.left = Math.max(6, left) + 'px';
+    pop.style.top = Math.max(6, top) + 'px';
+  }
+  function ensureDocEvents() {
+    if (CKit._docBound) return;
+    CKit._docBound = true;
+    document.addEventListener('click', function (e) {
+      if (!ctx) return;
+      e = e || window.event;
+      var t = e.target || e.srcElement;
+      var p = document.getElementById('ckitPop');
+      if (p && p.contains && p.contains(t)) return;
+      if (ctx.anchor && ctx.anchor.contains && ctx.anchor.contains(t)) return;
+      closePicker();
+    });
+    document.addEventListener('keydown', function (e) { if (ctx && e && e.keyCode === 27) closePicker(); });
+  }
+  function openPicker(opt) {
+    ensureStyle(); ensureDocEvents(); closePicker();
+    ctx = opt || {};
+    var pop = document.getElementById('ckitPop');
+    if (!pop) {
+      pop = document.createElement('div'); pop.id = 'ckitPop'; pop.className = 'ckit-pop';
+      document.body.appendChild(pop);
+      pop.onclick = function (e) { if (e && e.stopPropagation) e.stopPropagation(); };
+    }
+    var cur = normalize(ctx.value) || '#000000';
+    var html = '<div class="t">' + (ctx.title || '选择颜色') + '</div><div class="grid">';
+    for (var i = 0; i < PALETTE.length; i++) html += '<button type="button" data-c="' + PALETTE[i] + '" style="background:' + PALETTE[i] + '" title="' + PALETTE[i] + '"></button>';
+    html += '</div><div class="in"><input type="text" id="ckitHex" value="' + cur + '" maxlength="7"></div>';
+    html += '<div class="ft"><button type="button" id="ckitCancel">取消</button><button type="button" class="pri" id="ckitOk">确定</button></div>';
+    pop.innerHTML = html;
+    place(pop, ctx.anchor);
+    pop.className = 'ckit-pop open';
+    function mark(hex) {
+      var n = normalize(hex); if (!n) return;
+      var bs = pop.getElementsByTagName('button');
+      for (var j = 0; j < bs.length; j++) {
+        var c = String(bs[j].getAttribute('data-c') || '').toUpperCase();
+        if (c) bs[j].className = (c === n.toUpperCase() ? 'on' : '');
+      }
+      var hx = document.getElementById('ckitHex'); if (hx) hx.value = n;
+    }
+    // 浮层色块：容器事件委托（WPS 老内核逐个子节点绑定不可靠）
+    var grid = null, divs = pop.getElementsByTagName('div');
+    for (var d = 0; d < divs.length; d++) if (divs[d].className === 'grid') { grid = divs[d]; break; }
+    if (grid) grid.onclick = function (e) {
+      e = e || window.event;
+      var t = e.target || e.srcElement;
+      var c = t && t.getAttribute ? t.getAttribute('data-c') : null;
+      if (!c) return;
+      mark(c);
+      if (e.stopPropagation) e.stopPropagation();
+    };
+    var okBtn = document.getElementById('ckitOk');
+    if (okBtn) okBtn.onclick = function () {
+      var hx = document.getElementById('ckitHex');
+      var n = normalize(hx ? hx.value : null);
+      if (n && ctx && typeof ctx.onPick === 'function') ctx.onPick(n);
+      closePicker();
+    };
+    var cc = document.getElementById('ckitCancel'); if (cc) cc.onclick = closePicker;
+    var hxIn = document.getElementById('ckitHex'); if (hxIn) hxIn.onchange = function () { mark(this.value); };
+    mark(cur);
+  }
+  function chips(el, opt) {
+    if (!el) return null;
+    ensureStyle();
+    opt = opt || {};
+    var list = opt.colors || QUICK, html = '';
+    for (var i = 0; i < list.length; i++)
+      html += '<button type="button" class="ck" data-c="' + list[i] + '" title="' + list[i] + '" style="background:' + list[i] + '"></button>';
+    el.innerHTML = html;
+    function set(hex) {
+      var n = hex ? normalize(hex) : null;
+      var bs = el.getElementsByTagName('button');
+      for (var j = 0; j < bs.length; j++) {
+        var c = String(bs[j].getAttribute('data-c') || '').toUpperCase();
+        bs[j].className = 'ck' + (n && c === n.toUpperCase() ? ' sel' : '');
+      }
+    }
+    // 事件委托：容器一次绑定，点谁读 data-c（兼容 srcElement）
+    el.onclick = function (e) {
+      e = e || window.event;
+      var t = e.target || e.srcElement;
+      var c = t && t.getAttribute ? t.getAttribute('data-c') : null;
+      if (!c) return;
+      set(c);
+      if (typeof opt.onPick === 'function') opt.onPick(c);
+      if (e.stopPropagation) e.stopPropagation();
+    };
+    set(opt.value || null);
+    return { set: set };
+  }
+  function bindPicker(el, opt) {
+    if (!el) return;
+    ensureStyle();
+    opt = opt || {};
+    el.onclick = function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      openPicker({
+        anchor: el,
+        value: typeof opt.get === 'function' ? opt.get() : opt.value,
+        title: opt.title,
+        onPick: function (hex) { if (typeof opt.set === 'function') opt.set(hex); }
+      });
+    };
+  }
+  return { normalize: normalize, PALETTE: PALETTE, QUICK: QUICK, openPicker: openPicker, chips: chips, bindPicker: bindPicker };
+})();
+
 var UI = {
   _app: null,
 
@@ -206,34 +393,24 @@ var UI = {
 
   /** 绑定取色器：.swatch-btn 点开原生 color input；色板 .ck 点击直接取值 */
   bindColors: function () {
+    /* 对齐收费版 ColorKit：色块走事件委托 + data-c + .sel 高亮；取色走纯 DOM 浮层。
+       不再依赖原生 <input type=color> 的 click()/change（WPS 内嵌浏览器弹不出/不触发）。 */
     var ins = document.querySelectorAll('input[type="color"]');
     for (var i = 0; i < ins.length; i++) {
       (function (inp) {
-        inp.addEventListener('change', function () { UI.syncColor(inp.id); });
+        var wrap = inp.parentNode; if (!wrap) return;
+        var box = wrap.querySelector ? wrap.querySelector('.swatches') : null;
+        var sw = wrap.querySelector ? wrap.querySelector('.swatch-btn') : null;
+        if (!box && !sw) return; // 非色板结构（如 table 的 bdColor）跳过，避免误改
+        var getVal = function () { return inp.value || '#000000'; };
+        var setVal = function (hex) { inp.value = hex; UI.syncColor(inp.id); };
+        if (box) CKit.chips(box, { value: getVal(), onPick: setVal });
+        if (sw) CKit.bindPicker(sw, { get: getVal, set: setVal, title: '选择颜色' });
         UI.syncColor(inp.id);
       })(ins[i]);
     }
-    var btns = document.querySelectorAll('.swatch-btn');
-    for (var b = 0; b < btns.length; b++) {
-      (function (btn) {
-        btn.onclick = function () {
-          var id = btn.getAttribute('data-for');
-          var inp = document.getElementById(id);
-          if (inp && inp.click) inp.click();
-        };
-      })(btns[b]);
-    }
-    var cks = document.querySelectorAll('.swatches .ck');
-    for (var c = 0; c < cks.length; c++) {
-      (function (ck) {
-        ck.onclick = function () {
-          var id = ck.getAttribute('data-for');
-          var inp = document.getElementById(id);
-          if (inp) { inp.value = ck.getAttribute('data-hex'); UI.syncColor(id); }
-        };
-      })(cks[c]);
-    }
   },
+
 
   /** 生成常用色板 HTML（供面板内联写入；data-for 用 | 替换为实际 id） */
   chipsHTML: function (forId) {

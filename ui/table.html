@@ -68,7 +68,7 @@ body{font-family:"Microsoft YaHei",sans-serif;font-size:13px;color:#333;backgrou
 .fs-picksw i{display:block;width:100%;height:100%;border-radius:2px;background:#000}
 .fs-chips{display:flex;flex-wrap:wrap;gap:3px;flex:1 1 auto;min-width:0}
 .fs-chips button{width:15px;height:15px;border-radius:3px;border:1px solid #c9d2de;cursor:pointer;padding:0}
-.fs-chips button.on{outline:2px solid #1f4e9c;outline-offset:1px}
+.fs-chips button.on{border:2px solid #1f4e9c;box-shadow:0 0 0 1px #fff inset,0 0 0 2px #1f4e9c}
 .al-ibrow{display:flex;gap:4px;flex:1 1 auto;min-width:0}
 .al-ibtn{width:28px;height:25px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #c9d2de;border-radius:5px;background:#fff;color:#6b7a90;cursor:pointer;padding:0}
 .al-ibtn svg{pointer-events:none}
@@ -495,21 +495,37 @@ function buildAlignPane(p){
       var fs=$(p+'FontSel'), ss=$(p+'SizeSel');
       for(var f=0;f<FONT_LIST.length;f++){ var o=document.createElement('option');o.value=FONT_LIST[f];o.textContent=FONT_LIST[f];fs.appendChild(o); }
       for(var s=0;s<SIZE_LIST.length;s++){ var o2=document.createElement('option');o2.value=SIZE_LIST[s][1];o2.textContent=SIZE_LIST[s][0]+' ('+SIZE_LIST[s][1]+')';ss.appendChild(o2); }
-      // 色板按钮
+      // 色板按钮：对齐收费版 ColorKit.chips() —— innerHTML 生成 + 容器事件委托 + data-c
       var cbox=$(p+'ColorChips');
-      for(var c=0;c<FS_CHIPS_HEX.length;c++){
-        (function(hex){
-          var cb=document.createElement('button'); cb.type='button'; cb.style.background=hex; cb.title=hex; cb.setAttribute('data-hex',hex);
-          cb.onclick=function(){ fsSetColor(p,hex); };
-          cbox.appendChild(cb);
-        })(FS_CHIPS_HEX[c]);
-      }
-      // 取色按钮 / hex 输入
-      $(p+'ColorSw').onclick=function(){
-        var inp=$(p+'ColorHex'); inp.select?inp.select():inp.focus();
-        UI.status('请在上框输入颜色值，如 #C00000','busy');
+      var chipHtml='';
+      for(var c=0;c<FS_CHIPS_HEX.length;c++)
+        chipHtml+='<button type="button" data-c="'+FS_CHIPS_HEX[c]+'" title="'+FS_CHIPS_HEX[c]+'" style="background:'+FS_CHIPS_HEX[c]+'"></button>';
+      cbox.innerHTML=chipHtml;
+      cbox.onclick=function(e){
+        e=e||window.event;
+        var t=e.target||e.srcElement;
+        var hex=t&&t.getAttribute?t.getAttribute('data-c'):null;
+        if(!hex) return;
+        fsSetColor(p,hex);
+        if(e.stopPropagation) e.stopPropagation();
       };
-      $(p+'ColorHex').onchange=function(){ fsSetColor(p,this.value); };
+      // 取色按钮：接自定义浮层，不依赖原生 color input 弹窗
+      $(p+'ColorSw').onclick=function(ev){
+        if(ev&&ev.stopPropagation) ev.stopPropagation();
+        ckOpenPicker(this, fsCurColor(p), '字体颜色', function(hex){ fsSetColor(p,hex); });
+      };
+      // hex 输入：聚焦全选 + 回车/失焦生效（WPS 里 onchange 常不触发）
+      var hexIn=$(p+'ColorHex');
+      hexIn.onfocus=function(){ try{this.select();}catch(e){} };
+      var applyHex=function(){ fsSetColor(p,hexIn.value); };
+      hexIn.onblur=applyHex;
+      hexIn.onkeydown=function(ev){
+        ev=ev||window.event;
+        if(!ev||ev.keyCode!==13) return;
+        if(ev.preventDefault) ev.preventDefault();
+        applyHex();
+        try{hexIn.blur();}catch(e){}
+      };
       // 行距数值框显隐
       $(p+'LsSel').onchange=function(){ $(p+'LsVal').style.display=([3,4,5].indexOf(parseInt(this.value,10))>=0)?'inline-block':'none'; fsSyncBtns(p); refreshUI(); };
       ss.onchange=function(){ fsSyncBtns(p); refreshUI(); };
@@ -541,6 +557,14 @@ function buildAlignPane(p){
   fsSyncBtns(); alSyncBtns();
 })();
 /* 写一个区段的字色：hex=null 回到不改变 */
+/** 当前字体颜色（优先 hex 输入，回退隐藏值域） */
+function fsCurColor(p){
+  var h=$(p+'ColorHex'), c=$(p+'Color');
+  var v=ckNormalize(h?h.value:null);
+  if(v) return v;
+  v=ckNormalize(c?c.value:null);
+  return v||'#000000';
+}
 function fsSetColor(p,hex){
   var n=hex?String(hex).toUpperCase():null;
   if(n && n.charAt(0)!=='#') n='#'+n;
@@ -561,10 +585,9 @@ function fsSyncBtns(sec){
       btns[b].className='fs-btn'+((mod==='Color'&&v==='__none__'&&cur!=='__none__')?'':(v===cur?' on':''));
     }
     var isCustom=(map.Color==='__custom__'), col=$(p+'Color').value;
-    var chips=$('fsPanes').querySelectorAll('.fs-chips[data-id="'+p+'"] button');
-    if(!chips.length){ var cbox=$(p+'ColorChips'); if(cbox) chips=cbox.querySelectorAll('button'); }
+    var cbox=$(p+'ColorChips'), chips=cbox?cbox.getElementsByTagName('button'):[];
     for(var c=0;c<chips.length;c++){
-      var h=(chips[c].getAttribute('data-hex')||'').toUpperCase();
+      var h=(chips[c].getAttribute('data-c')||'').toUpperCase();
       chips[c].className=(isCustom && h===String(col).toUpperCase())?'on':'';
     }
     var sw=$(p+'ColorSwI'); if(sw) sw.style.background=col||'#f2f2f2';
@@ -755,7 +778,7 @@ function ckOpenPicker(anchor, value, title, onPick){
     pop.onclick=function(e){ e.stopPropagation(); };
   }
   CK_CTX={onPick:onPick, value:ckNormalize(value)||'#000000'};
-  var h='<div class="ck-t">'+title+'</div><div class="ck-grid">';
+  var h='<div class="ck-t">'+title+'</div><div class="ck-grid" id="ckGrid">';
   for(var i=0;i<CK_PALETTE.length;i++) h+='<button type="button" data-c="'+CK_PALETTE[i]+'" style="background:'+CK_PALETTE[i]+'" title="'+CK_PALETTE[i]+'"></button>';
   h+='</div><div class="ck-in"><input type="text" id="ckHex" value="'+CK_CTX.value+'" maxlength="7"><input type="color" id="ckColor" value="'+CK_CTX.value+'"></div>';
   h+='<div class="ck-ft"><button type="button" id="ckCancel">取消</button><button type="button" class="pri" id="ckOk">确定</button></div>';
@@ -768,12 +791,19 @@ function ckOpenPicker(anchor, value, title, onPick){
   function pick(hex){
     var n=ckNormalize(hex); if(!n) return;
     CK_CTX.value=n;
-    var bs=that.querySelectorAll('.ck-grid button');
+    var gd=$('ckGrid'), bs=gd?gd.getElementsByTagName('button'):[];
     for(var j=0;j<bs.length;j++) bs[j].className=(String(bs[j].getAttribute('data-c')).toUpperCase()===n)?'on':'';
     $('ckHex').value=n; $('ckColor').value=n;
   }
-  var bs=that.querySelectorAll('.ck-grid button');
-  for(var j=0;j<bs.length;j++) (function(b){ b.onclick=function(){ pick(b.getAttribute('data-c')); }; })(bs[j]);
+  var grid=$('ckGrid');
+  if(grid) grid.onclick=function(e){
+    e=e||window.event;
+    var t=e.target||e.srcElement;
+    var hx=t&&t.getAttribute?t.getAttribute('data-c'):null;
+    if(!hx) return;
+    pick(hx);
+    if(e.stopPropagation) e.stopPropagation();
+  };
   $('ckHex').value=CK_CTX.value; $('ckColor').value=CK_CTX.value;
   $('ckHex').onchange=function(){ pick(this.value); };
   $('ckColor').onchange=function(){ pick(this.value); };

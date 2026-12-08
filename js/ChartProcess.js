@@ -5,26 +5,14 @@
  */
 var ChartProcess = {
 
-  /** 插入多行多列表格（在光标所在单元格内） */
+  /** 插入多行多列表格：委托给 CRD（对齐收费版——把光标所在单元格拆成 N 行 M 列、融入原表格，
+   *  而非 Tables.Add 插入一张独立表中表）。详见 js/CrdGrid.js。 */
   insertGrid: function (opts) {
-    var rows = parseInt(opts.rows, 10) || 2;
-    var cols = parseInt(opts.cols, 10) || 2;
-    if (rows < 1 || cols < 1 || rows > 50 || cols > 30) {
-      Utils.alert('行数需在 1-50、列数需在 1-30 之间。'); return false;
-    }
-    var sel = Utils.getSelection();
-    if (!sel) { Utils.alert('请先打开文档。'); return false; }
     try {
-      var tbl = sel.Range.Tables.Add(sel.Range, rows, cols);
-      if (opts.shade) {
-        var color = Utils.hexToWpsColor(opts.shadeColor) || 15132390;
-        try { tbl.Range.Shading.BackgroundPatternColor = color; } catch (e) {}
-      }
-      try { tbl.Borders.Enable = true; } catch (e) {}
-      return 1;
+      return CRD.insert(opts) ? 1 : false;
     } catch (e) {
-      Utils.alert('插入表格失败：' + (e.message || e) + '\n请将光标定位在表格单元格内或正文段落中。');
-      return 0;
+      Utils.alert('插入表格失败：' + (e.message || e));
+      return false;
     }
   },
 

@@ -27,6 +27,7 @@
 
         <group id="grpAbout" label="关于">
           <separator id="sepAbout" />
+          <button id="btnUpdate" label="版本更新" onAction="OnAction" getImage="GetImage" size="normal" />
           <button id="btnManual" label="使用说明" onAction="OnAction" getImage="GetImage" size="normal" />
         </group>
 

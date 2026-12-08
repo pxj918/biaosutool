@@ -6,6 +6,7 @@
 <title>图表处理</title>
 <link rel="stylesheet" href="shell.css">
 <script src="../js/utils.js"></script>
+<script src="../js/CrdGrid.js"></script>
 <script src="../js/ChartProcess.js"></script>
 <script src="common.js"></script>
 <script src="shell.js"></script>
@@ -62,17 +63,17 @@
         <span class="lb" style="margin-left:10px">列数</span>
         <span class="stepper"><button type="button" data-for="gr-cols" data-step="-1">−</button><input type="number" id="gr-cols" value="3" min="1"><button type="button" data-for="gr-cols" data-step="1">＋</button></span>
       </div>
-      <div class="rw" style="margin-top:9px"><label class="ck-line"><input type="checkbox" id="gr-shade"> 跨行添加底纹</label></div>
+      <div class="rw" style="margin-top:9px"><label class="ck-line"><input type="checkbox" id="gr-shade"> 穿行添加底纹</label></div>
       <div class="rw" style="margin-top:8px"><span class="lb">底纹色</span>
         <span class="color-pick">
-          <button type="button" class="swatch-btn" data-for="gr-color"><i style="background:#D9E2F3"></i></button>
-          <input type="color" id="gr-color" value="#D9E2F3" style="position:absolute;opacity:0;width:0;height:0;padding:0;border:0">
-          <span class="hex">#D9E2F3</span><span class="swatches" id="sw-gr-color"></span>
+          <button type="button" class="swatch-btn" data-for="gr-color"><i style="background:#5B9BD5"></i></button>
+          <input type="color" id="gr-color" value="#5B9BD5" style="position:absolute;opacity:0;width:0;height:0;padding:0;border:0">
+          <span class="hex">#5B9BD5</span><span class="swatches" id="sw-gr-color"></span>
         </span>
       </div>
-      <p class="note-tx" style="margin:10px 0 0">光标在表格单元格内 → 就地插入</p>
+      <p class="note-tx" style="margin:10px 0 0">光标在表格单元格内 → 就地拆分插入</p>
       <div class="dash"></div>
-      <button type="button" class="card-run" onclick="doGrid()">插入空白行</button>
+      <button type="button" class="card-run" onclick="doGrid()">插入空白行列</button>
     </div>
   </div>
 
@@ -211,7 +212,12 @@ function doGrid() {
     shade: document.getElementById('gr-shade').checked,
     shadeColor: document.getElementById('gr-color').value
   };
-  UI.once(function () { return ChartProcess.insertGrid(o); }, '插入表格');
+  // CRD 内部已用 UI.status 报 done/warn/error，这里只负责入口忙碌态与异常兜底
+  UI.status('正在插入空白行列…', 'busy');
+  setTimeout(function () {
+    try { ChartProcess.insertGrid(o); }
+    catch (e) { UI.status('插入失败：' + (e.message || e), 'err'); }
+  }, 30);
 }
 function doFill() {
   var v = 'sel', rs = document.getElementsByName('fiScope');

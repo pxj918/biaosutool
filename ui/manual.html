@@ -5,47 +5,253 @@
 <meta charset="UTF-8">
 <title>使用说明</title>
 <style>
-  body{font-family:"Microsoft YaHei",sans-serif;font-size:13px;margin:0;padding:16px;color:#333;line-height:1.7;}
-  h2{color:#2b579a;font-size:18px;margin:0 0 10px;}
-  h4{color:#2b579a;margin:14px 0 4px;}
-  ol,ul{margin:4px 0 4px 20px;padding:0;}
-  .warn{background:#fff4e5;border-left:4px solid #e67e22;padding:8px 12px;margin:10px 0;}
-  .tag{display:inline-block;background:#eef6ff;color:#2b579a;padding:1px 8px;border-radius:10px;font-size:12px;margin:2px;}
+  body{font-family:"Microsoft YaHei",sans-serif;font-size:13px;margin:0;padding:14px 16px 34px;color:#333;line-height:1.7;}
+  h2{color:#2b579a;font-size:18px;margin:0 0 4px;}
+  .sub{color:#8a94a6;font-size:12px;margin:0 0 12px;}
+  .callout{border-left:4px solid #2b579a;background:#eef6ff;padding:9px 12px;margin:10px 0;border-radius:0 4px 4px 0;}
+  .callout.warn{border-left-color:#e67e22;background:#fff4e5;}
+  .callout.ok{border-left-color:#27ae60;background:#eafaf1;}
+  .callout.warn b{color:#c0392b;}
+  .callout.ok b{color:#1e8449;}
+  .nav{background:#f7f9fc;border:1px solid #e3e9f2;border-radius:4px;padding:8px 10px;margin:12px 0;}
+  .nav a{color:#2b579a;text-decoration:none;font-size:12px;display:inline-block;margin:3px 12px 3px 0;}
+  .nav a:hover{text-decoration:underline;}
+  .sec{border:1px solid #e3e9f2;border-radius:4px;margin:9px 0;overflow:hidden;}
+  .sec-hd{background:#f7f9fc;padding:8px 12px;cursor:pointer;}
+  .sec-hd:hover{background:#eef6ff;}
+  .sec-hd b{color:#2b579a;font-size:13px;}
+  .arw{color:#2b579a;margin-right:6px;font-size:11px;}
+  .sec-bd{padding:8px 12px;}
+  .lead{color:#555;margin:2px 0 8px;}
+  ol,ul{margin:4px 0 6px 20px;padding:0;}
+  li{margin:3px 0;}
+  .tag{display:inline-block;background:#eef6ff;color:#2b579a;padding:1px 8px;border-radius:10px;font-size:12px;margin:2px 4px 2px 0;}
+  .note{color:#7a7a7a;font-size:12px;}
+  code{background:#f2f4f7;padding:1px 4px;border-radius:3px;font-size:12px;}
+  .kbd{background:#f2f4f7;border:1px solid #dfe4ec;border-radius:3px;padding:0 5px;font-size:12px;}
 </style>
 </head>
 <body>
 <h2>标书工具箱 · 使用说明</h2>
+<p class="sub">免费开源版 · 功能以各面板实际显示为准</p>
 
-<div class="warn">
-  <b>重要提示：</b>运行任何批量功能前，请先<b>另存一份文档备份</b>。批量修改不可撤销。<br>
-  同时建议<b>关闭 WPS 自动保存</b>，避免宏处理时自动保存导致卡顿或卡死。
+<div class="callout warn">
+  <b>重要提示：</b>运行任何批量功能前，请先<b>另存一份文档备份</b>。批量修改不可撤销，文档破损无法恢复。
+</div>
+<div class="callout ok">
+  <b>隐私承诺：</b>本加载项<b>不联网、不上传、不存储</b>任何文件与数据，只解决操作层面的问题；安装使用不影响 WPS 本身功能。
 </div>
 
-<h4>安装方法</h4>
-<ol>
-  <li>WPS 文字 → 开发工具 → <b>JS加载项</b> → 添加（或"加载项管理"）</li>
-  <li>选择本加载项目录（含 index.html、main.js、ribbon.xml 的文件夹）</li>
-  <li>加载成功后，功能区出现<b>「标书工具箱」</b>选项卡</li>
-</ol>
+<h4>WPS 必须设置</h4>
+<div class="callout warn">
+  请<b>关闭 WPS 的自动保存功能</b>：若宏处理过程中 WPS 同时自动保存，会影响处理进度，存在<b>卡顿或卡死的风险</b>。<br>
+  设置位置：<code>文件 → 备份与恢复 → 备份中心 → 本地备份设置</code>，可改为<b>增量备份</b>或直接<b>关闭备份</b>。建议使用最新版 WPS。
+</div>
 
-<h4>功能菜单</h4>
-<p>
-  <span class="tag">图片处理</span>
-  <span class="tag">表格处理</span>
-  <span class="tag">序号处理</span>
-  <span class="tag">格式清理</span>
-  <span class="tag">便捷功能</span>
-</p>
-<p>点击任一按钮会在右侧弹出对应面板，勾选选项后点按钮即可执行，结果会显示在面板底部。</p>
+<div class="nav">
+  <a href="#s1">一、文转表</a><a href="#s2">二、图片处理</a><a href="#s3">三、图片压缩</a>
+  <a href="#s4">四、表格处理</a><a href="#s5">五、图表处理</a><a href="#s6">六、格式清理</a>
+  <a href="#s7">七、序号处理</a><a href="#s8">八、批量插入</a><a href="#s9">九、批量导出</a>
+  <a href="#s10">十、便捷功能</a><a href="#s11">十一、AI 格式转换</a><a href="#faq">常见问题</a><a href="#about">关于</a>
+</div>
+<p class="note">点击上方标题可展开 / 收起对应章节。</p>
 
-<h4>常见问题</h4>
-<ul>
-  <li>灰度功能若提示不可用：用 WPS 菜单「图片工具 → 黑白/灰度」代替。</li>
-  <li>图片压缩：本工具给估算，实际压缩请用 WPS「图片工具 → 压缩图片」。</li>
-  <li>个别属性在部分 WPS 版本可能无效，工具已做容错，不影响其它功能。</li>
-</ul>
+<!-- 一、文转表 -->
+<div class="sec" id="s1">
+  <div class="sec-hd" onclick="toggleSec('s1')"><b><span class="arw" id="s1_arw">▾</span>一、文转表工具</b></div>
+  <div class="sec-bd" id="s1_bd">
+    <p class="lead">把选中的文字内容转换成表格排版，适合投标文件里的评分表、参数表等。</p>
+    <ol>
+      <li>在文档中<b>选中要转换的内容</b>，打开「文转表」面板。</li>
+      <li>点击「<b>重新读取文档选中内容</b>」，让工具识别选区。</li>
+      <li>设置标题级别、正文排列、对齐方式、表格线条粗细及颜色、标题行底纹等。</li>
+      <li>点击「<b>开始转换</b>」，选中内容即完成文转表。</li>
+    </ol>
+    <p><b>A 排版 / B 排版：</b>A 排版设置标题级别、正文排列、标题行底纹、对齐、线条；B 排版在 A 的基础上多了列宽、列 1 / 列 2 底纹等，适合两列结构。</p>
+    <p class="note">注意：只处理选区内容；处理前请先备份文档。</p>
+  </div>
+</div>
 
-<h4>说明</h4>
-<p>本加载项为免费开源实现，不联网、不上传、不存储任何文档数据。</p>
+<!-- 二、图片处理 -->
+<div class="sec" id="s2">
+  <div class="sec-hd" onclick="toggleSec('s2')"><b><span class="arw" id="s2_arw">▾</span>二、图片处理</b></div>
+  <div class="sec-bd" id="s2_bd">
+    <p class="lead">批量调整图片的尺寸、颜色、对齐、边框、旋转及样式。</p>
+    <p><span class="tag">模式：外观调整</span><span class="tag">范围：整篇文档 / 指定页 / 选中区域</span></p>
+    <p><b>两个关键开关：</b></p>
+    <ul>
+      <li><b>跳过表格内的图片</b>（默认勾选）——表格内图片不处理；要处理表格内图片需取消勾选。</li>
+      <li><b>把浮动图片转为嵌入型</b>（默认不勾选）——不勾选时浮动图片不处理；勾选后浮动图片先转嵌入型再一起处理。</li>
+    </ul>
+    <p><b>功能项：</b>设为页宽、指定宽高（「锁定纵横比」默认勾选，勾选后高度按比例自动计算）、转灰度、还原彩色、左 / 居中 / 右对齐、加边框、去边框、向左 / 向右旋转 90°、样式替换。</p>
+    <p class="note">注意：① 旋转无法用 <span class="kbd">Ctrl+Z</span> 撤销，还原请用反方向旋转；② 样式替换需先新建或刷新样式，再选择目标样式。</p>
+  </div>
+</div>
+
+<!-- 三、图片压缩 -->
+<div class="sec" id="s3">
+  <div class="sec-hd" onclick="toggleSec('s3')"><b><span class="arw" id="s3_arw">▾</span>三、图片压缩</b></div>
+  <div class="sec-bd" id="s3_bd">
+    <p class="lead">直接替换文档中的图片，减小文档体积。</p>
+    <ol>
+      <li>打开「图片压缩」面板，点击「<b>统计图片 · 估算三档效果</b>」，查看各档压缩比例。</li>
+      <li>按需求选择压缩强度：<b>轻度 / 标准 / 极限</b>。</li>
+      <li>点击「<b>开始压缩</b>」，完成后文档中的图片体积已减少。</li>
+    </ol>
+    <p class="note">注意：只处理嵌入型图片，非嵌入型图片不参与；建议先关闭 WPS 图片压缩（<code>文件 → 选项 → 编辑 → 勾选"不提示且不压缩文件中图像"</code>）。</p>
+  </div>
+</div>
+
+<!-- 四、表格处理 -->
+<div class="sec" id="s4">
+  <div class="sec-hd" onclick="toggleSec('s4')"><b><span class="arw" id="s4_arw">▾</span>四、表格处理</b></div>
+  <div class="sec-bd" id="s4_bd">
+    <p class="lead">批量设置字体字号、单元格对齐、边框线条、底纹颜色、表格属性、首行高度、内容清理、整体套用样式。</p>
+    <p><b>范围：</b>全文表格 / 选区内表格；勾选「仅处理嵌套表格」则只处理表中表。</p>
+    <ul>
+      <li><b>底纹颜色：</b>底纹不统一时可先勾选「清除所有底纹」执行后再统一设置；勾选「隔行」可指定起始行（留空从第 2 行开始，填 3 从第 3 行开始）。</li>
+      <li><b>边框线条：</b>线型选「无边框」即可去掉指定方向的边框。</li>
+      <li><b>表格属性：</b>表格对齐、宽度（适应窗口 / 适应内容）、单元格边距、取消自动重调尺寸、取消固定行高、允许跨页断行、文字环绕设为无。</li>
+      <li><b>内容清理：</b>删除空白行、删除空格、首行缩进。</li>
+      <li><b>整体套用样式：</b>点「刷新样式」选择样式后执行，把表格内段落统一替换为该样式。</li>
+    </ul>
+  </div>
+</div>
+
+<!-- 五、图表处理 -->
+<div class="sec" id="s5">
+  <div class="sec-hd" onclick="toggleSec('s5')"><b><span class="arw" id="s5_arw">▾</span>五、图表处理</b></div>
+  <div class="sec-bd" id="s5_bd">
+    <ol>
+      <li><b>插入空白行列：</b>把光标定位到需要插入的单元格内，设置插入行数、列数；可勾选「穿行添加底纹」并设颜色；点「插入空白行列」，即在原表格内拆入多行多列。</li>
+      <li><b>图片铺满单元格：</b>范围选「处理选中部分」或「处理所有表格」，点「开始执行」。处理过程中请勿滚动、编辑文档。</li>
+      <li><b>图片统一尺寸：</b>先手动调好表格中第一张图片的大小，选中要处理的区域，点「立即执行」，其余图片按第一张调整。</li>
+      <li><b>表格合一：</b>选中表中表或把光标置于其中，点「开始处理」；只处理当前表中表，外表格及其他表格不动。</li>
+    </ol>
+  </div>
+</div>
+
+<!-- 六、格式清理 -->
+<div class="sec" id="s6">
+  <div class="sec-hd" onclick="toggleSec('s6')"><b><span class="arw" id="s6_arw">▾</span>六、格式清理</b></div>
+  <div class="sec-bd" id="s6_bd">
+    <p class="lead">处理范围可选「全文」或「选中内容」。</p>
+    <ul>
+      <li><b>格式统一：</b>一键清掉整篇文档的多余格式（较慢，处理中不要滚动鼠标、编辑或切换文档）。</li>
+      <li><b>删除空白内容：</b>清除空格（半角 / 全角，英文单词间、数字与单位间空格也会一并删除，请通读校验）、清除空段、段首空格、空白页。</li>
+      <li><b>删除分隔符：</b>分页符、分栏符、换行符、分节符。</li>
+      <li><b>删除文字格式：</b>加粗、斜体、下划线、删除线、上下标、字体颜色、超链接属性（只取消链接、保留文字）、批注、文字效果。</li>
+      <li><b>删除对象：</b>形状、图片、附件、SmartArt。图片 / SmartArt 删除后会留空段，需再用「清除空段」处理。</li>
+    </ul>
+  </div>
+</div>
+
+<!-- 七、序号处理 -->
+<div class="sec" id="s7">
+  <div class="sec-hd" onclick="toggleSec('s7')"><b><span class="arw" id="s7_arw">▾</span>七、序号处理</b></div>
+  <div class="sec-bd" id="s7_bd">
+    <ul>
+      <li><b>批量添加段落编号：</b>选中范围，设置前缀、起始、后缀，为段落依次编号（支持表格内容）。</li>
+      <li><b>批量添加标题编号：</b>按大纲级别给标题加章节号；先点「读取文档标题」，选预设或自定义前缀 / 起始 / 样式 / 后缀，范围选全文或选中内容。</li>
+      <li><b>清除标题序号：</b>只处理标题与大纲段落，范围选全文或选中内容。</li>
+      <li><b>清除正文序号：</b>范围选全文或选中内容；「跳过表格」默认勾选（只处理表格外），取消则连表格内序号一起清除。</li>
+      <li><b>自动序号转手动：</b>范围选全文或选中内容，把自动编号固化为手动文字。</li>
+      <li><b>表格加序号：</b>选中单元格，依次填入 1、2、3……（可指定起始数字）。</li>
+    </ul>
+    <p class="note">注意：标题若使用自动编号，需先做「自动序号转手动」，才能进行标题升降级 / 设为正文。</p>
+  </div>
+</div>
+
+<!-- 八、批量插入 -->
+<div class="sec" id="s8">
+  <div class="sec-hd" onclick="toggleSec('s8')"><b><span class="arw" id="s8_arw">▾</span>八、批量插入</b></div>
+  <div class="sec-bd" id="s8_bd">
+    <p class="lead">四种模式：PDF 文件 / Word 文件 / 文件夹图片 / 图片多列多行。</p>
+    <p><b>通用流程：</b>选择文件 → 已选列表（可<b>拖动调整顺序</b>、删除、清空）→ 插入设置 → 把光标定位到插入位置 → 执行。</p>
+    <ul>
+      <li><b>PDF 文件：</b>逐页转成图片插入，可多选；可设清晰度（300 / 400 / 600）、JPEG / PNG；开启「文件名作为标题」可设标题样式，开启「为标题添加序号」可设序号样式。</li>
+      <li><b>Word 文件：</b>仅支持 .doc / .docx，可多选；列表顺序即插入顺序。</li>
+      <li><b>文件夹图片：</b>按文件名自然排序；「图片缩放至页面宽度」默认开启，可设文件夹名标题及序号。</li>
+      <li><b>图片多列多行：</b>设列数，行数自动推算；「同时插入图片名称」默认开启。</li>
+    </ul>
+    <p class="note">注意：插入过程中<b>不要点击、滚动或编辑文档，也不要切换文档</b>，以免影响插入位置；建议先关闭 WPS 图片压缩。</p>
+  </div>
+</div>
+
+<!-- 九、批量导出 -->
+<div class="sec" id="s9">
+  <div class="sec-hd" onclick="toggleSec('s9')"><b><span class="arw" id="s9_arw">▾</span>九、批量导出</b></div>
+  <div class="sec-bd" id="s9_bd">
+    <ul>
+      <li><b>导出选中页：</b>在文档中选中内容 → 点「读取当前选区」（显示页码范围、字数、源文档）→ 设输出文件夹（<b>默认桌面</b>）、文件名、「导出后打开文件」→ 点「导出」。</li>
+      <li><b>拆分文档：</b>点「识别」扫描标题级别 → 选 1~6 级 → 设输出文件夹（默认桌面，建议用文件夹存放）→ 点「开始拆分」。</li>
+      <li><b>导出 PDF：</b>三种范围——整篇文档 / 按标题级别（先「识别」）/ 选中的内容（先「读取当前选区」）；可设输出文件夹、文件名，「标题生成书签」默认开启，「导出后打开文件」默认关闭。</li>
+    </ul>
+    <p class="note">注意：识别不到标题时，请确认标题段落已设置「段落 → 大纲级别」。</p>
+  </div>
+</div>
+
+<!-- 十、便捷功能 -->
+<div class="sec" id="s10">
+  <div class="sec-hd" onclick="toggleSec('s10')"><b><span class="arw" id="s10_arw">▾</span>十、便捷功能</b></div>
+  <div class="sec-bd" id="s10_bd">
+    <ul>
+      <li><b>投标信息：</b>填写一次自动保存，点「插入」快速写入文档光标处。</li>
+      <li><b>小写金额转大写：</b>输入金额或点「读取选区」，自动出大写结果，点「插入到光标处」。</li>
+      <li><b>标题 / 大纲处理：</b>标题大纲互转、设为正文（清除标题样式与大纲级别但保留原格式）、升级 / 降级一级。</li>
+      <li><b>目录处理：</b>清除目录上的图片、清除目录导航空白。</li>
+      <li><b>以色换色：</b>取原色 → 设目标色 → 点启用 → 开始替换；范围可选全文 / 仅选中区域，对象为文字色 / 表格底纹。字体颜色为「自动」的无法换色，需是真正的黑色色值。</li>
+      <li><b>插入横向页：</b>插入空白横向页（输入页数），或把选中内容转为横向；<b>只影响插入 / 选中的部分，不影响后文</b>。</li>
+      <li><b>签字盖章汇总：</b>点「开始扫描」扫描签字 / 盖章 / 签名位置 → 点击跳转到对应页 → 「复制清单」。</li>
+      <li><b>评分索引表：</b>选中条目 → 「重新读取选中」→ 标起始页（开始）和结束页 → 选中页码插入处 → 「写入选中单元格」；按住 <span class="kbd">Ctrl</span> 点击页码可跳转，页码变动后按 <span class="kbd">F9</span> 更新。</li>
+      <li><b>删除页眉页脚 / 英文标点转中文：</b>一键批量处理。</li>
+      <li><b>中小企业声明函：</b>货物类从 Excel 复制模板填写后粘贴识别；服务 / 工程类填写信息后「生成并插入到光标处」。企业规模自测：<code>https://baosong.miit.gov.cn/ScaleTest</code></li>
+    </ul>
+  </div>
+</div>
+
+<!-- 十一、AI格式转换 -->
+<div class="sec" id="s11">
+  <div class="sec-hd" onclick="toggleSec('s11')"><b><span class="arw" id="s11_arw">▾</span>十一、AI 格式转换</b></div>
+  <div class="sec-bd" id="s11_bd">
+    <p class="lead">把 AI 生成的 Markdown 内容转成干净的 Word 排版并插入（保留标题 / 加粗 / 表格）。</p>
+    <ol>
+      <li>复制 AI 生成的内容，按 <span class="kbd">Ctrl+V</span> 粘贴到面板输入框。</li>
+      <li>点击「<b>转换并插入到光标处</b>」，内容以干净版式插入到文档光标处（有选区则替换）。</li>
+    </ol>
+  </div>
+</div>
+
+<!-- 常见问题 -->
+<div class="sec" id="faq">
+  <div class="sec-hd" onclick="toggleSec('faq')"><b><span class="arw" id="faq_arw">▾</span>常见问题</b></div>
+  <div class="sec-bd" id="faq_bd">
+    <ul>
+      <li>灰度功能若提示不可用：用 WPS 菜单「图片工具 → 黑白 / 灰度」代替。</li>
+      <li>标题编号 / 拆分导出识别不到标题：标题段落需设置「段落 → 大纲级别」。</li>
+      <li>批量处理大文档卡住：先关闭 WPS 自动保存；处理过程中不要滚动、编辑或切换文档。</li>
+      <li>图片旋转后无法撤销：反向旋转即可复原。</li>
+      <li>个别属性在部分 WPS 版本可能无效，工具已做容错，不影响其它功能。</li>
+    </ul>
+  </div>
+</div>
+
+<!-- 关于 -->
+<div class="sec" id="about">
+  <div class="sec-hd" onclick="toggleSec('about')"><b><span class="arw" id="about_arw">▾</span>关于</b></div>
+  <div class="sec-bd" id="about_bd">
+    <p>本加载项为免费开源实现，不联网、不上传、不存储任何文档数据。</p>
+  </div>
+</div>
+
+<script>
+function toggleSec(id){
+  var b = document.getElementById(id + '_bd');
+  var a = document.getElementById(id + '_arw');
+  if (!b) return;
+  if (b.style.display === 'none') { b.style.display = ''; if (a) a.innerHTML = '\u25BE'; }
+  else { b.style.display = 'none'; if (a) a.innerHTML = '\u25B8'; }
+}
+</script>
 </body>
 </html>

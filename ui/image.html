@@ -52,8 +52,29 @@ body{font-family:"Microsoft YaHei",sans-serif;font-size:13px;color:#333;backgrou
 .sel{flex:1 1 auto;min-width:0;border:1px solid #c9d2de;border-radius:4px;padding:4px 6px;font-size:12px;font-family:inherit;background:#fff}
 .hint{color:#98a2b3;font-size:11px;line-height:1.5;margin-top:7px}
 .warn-red{color:#b53b34}
-.swatches{display:flex;gap:3px;flex-wrap:wrap}
-.ck{width:16px;height:16px;border:1px solid #c9d2de;border-radius:3px;cursor:pointer;padding:0}
+.swatches{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.ck{width:16px;min-width:16px;max-width:16px;height:16px;flex:0 0 16px;border:1px solid #c9d2de;border-radius:3px;cursor:pointer;padding:0;box-sizing:border-box}
+.ck:hover{border-color:#1f4e9c}
+.ck.sel{border:2px solid #1f4e9c;box-shadow:0 0 0 1px #fff inset,0 0 0 2px #1f4e9c}
+/* 边框颜色：取色方块按钮 + hex 输入（不依赖 WPS 支持不佳的原生 color input） */
+.fs-picksw{flex:none;width:30px;height:24px;border:1px solid #c9d2de;border-radius:4px;padding:2px;background:#fff;cursor:pointer}
+.fs-picksw:hover{border-color:#1f4e9c}
+.fs-picksw i{display:block;width:100%;height:100%;border-radius:2px;background:#000}
+.fs-hex{flex:1 1 auto;min-width:0;width:70px;border:1px solid #c9d2de;border-radius:4px;padding:4px 6px;font-size:12px;font-family:inherit}
+.fs-hex:focus{outline:none;border-color:#1f4e9c}
+/* 取色浮层（与表格面板同一套） */
+.ck-pop{position:fixed;z-index:9999;width:246px;background:#fff;border:1px solid #c9d2de;border-radius:7px;box-shadow:0 6px 20px rgba(31,78,156,.18);padding:10px;display:none;font-family:inherit}
+.ck-pop.open{display:block}
+.ck-pop .ck-t{font-size:12px;color:#4a5a70;margin-bottom:7px}
+.ck-pop .ck-grid{display:grid;grid-template-columns:repeat(10,1fr);gap:3px}
+.ck-pop .ck-grid button{width:100%;height:17px;border:1px solid #d5dce6;border-radius:2px;padding:0;cursor:pointer}
+.ck-pop .ck-grid button.on{outline:2px solid #1f4e9c;outline-offset:1px}
+.ck-pop .ck-in{display:flex;align-items:center;gap:6px;margin-top:9px}
+.ck-pop .ck-in input[type=text]{flex:1 1 auto;min-width:0;border:1px solid #c9d2de;border-radius:4px;padding:3px 6px;font-size:12px;font-family:inherit}
+.ck-pop .ck-in input[type=color]{width:28px;height:24px;border:1px solid #c9d2de;border-radius:4px;padding:0;cursor:pointer}
+.ck-pop .ck-ft{display:flex;justify-content:flex-end;gap:6px;margin-top:9px}
+.ck-pop .ck-ft button{border:1px solid #c9d2de;background:#f7f9fc;border-radius:4px;padding:3px 10px;font-size:12px;color:#5a6b82;cursor:pointer;font-family:inherit}
+.ck-pop .ck-ft button.pri{background:#1f4e9c;border-color:#1f4e9c;color:#fff}
 .mini{border:1px solid #c9d2de;border-radius:4px;padding:4px 9px;font-size:11px;background:#f7f9fc;color:#5a6b82;cursor:pointer;font-family:inherit;white-space:nowrap}
 .pin-bottom{flex:none;background:#fff;border-top:1px solid #e3e8ef;padding:8px 10px 10px;box-shadow:0 -1px 5px rgba(31,78,156,.07)}
 .sum{font-size:11px;color:#98a2b3;line-height:1.4;margin-bottom:6px;min-height:16px}
@@ -166,7 +187,7 @@ body{font-family:"Microsoft YaHei",sans-serif;font-size:13px;color:#333;backgrou
       <div id="bdrAdd" style="display:none">
         <div class="rw" style="margin-top:9px"><span class="lb">线型</span><select id="bdrStyle" class="sel"><option value="1">实线</option><option value="2">长虚线</option><option value="3">点线</option><option value="4">点划线</option><option value="5">点点划线</option></select></div>
         <div class="rw"><span class="lb">粗细</span><select id="bdrWeight" class="sel"><option value="0.5">0.5 磅</option><option value="0.75" selected>0.75 磅</option><option value="1">1 磅</option><option value="1.5">1.5 磅</option><option value="2.25">2.25 磅</option><option value="3">3 磅</option></select></div>
-        <div class="rw"><span class="lb">颜色</span><input type="color" id="bdrColor" value="#000000" style="width:34px;height:24px;padding:1px;border:1px solid #c9d2de;border-radius:4px;background:#fff"><span class="swatches" id="bdrChips"></span></div>
+        <div class="rw"><span class="lb">颜色</span><button type="button" class="fs-picksw" id="bdrColorSw" title="更多颜色"><i id="bdrColorSwI"></i></button><input type="text" id="bdrColorHex" class="fs-hex" value="#000000" maxlength="7" spellcheck="false" title="输入十六进制颜色，如 #C00000"><input type="hidden" id="bdrColor" value="#000000"><span class="swatches" id="bdrChips"></span></div>
       </div>
       <div id="bdrRemove" style="display:none"><div class="hint">把图片上已有的边框线全部去掉。</div></div>
     </div>
@@ -343,7 +364,7 @@ function readPlan(){
     borderMode: segValue('bdrSeg'),
     borderStyle: document.getElementById('bdrStyle').value,
     borderWeight: document.getElementById('bdrWeight').value,
-    borderColor: document.getElementById('bdrColor').value,
+    borderColor: getBdrColor(),
     rotMode: segValue('rotSeg'),
     style: document.getElementById('picStyleSelect').value
   };
@@ -472,43 +493,137 @@ function resetAll(){
   document.getElementById('convertInline').checked=false;
   document.getElementById('zipSkipSmall').checked=true;
   document.getElementById('picStyleSelect').value='';
-  document.getElementById('bdrColor').value='#000000';
+  setBdrColor('#000000');
   document.getElementById('zipStat').style.display='none';
   UI.clearStatus(); UI.hideProgress();
   refreshUI();
 }
 
-function initChips(){
-  // 与收费版一致：白/黑/灰/深红/红/蓝/绿/橙/黄 九色便捷色板
-  var colors=[['黑色','#000000'],['白色','#FFFFFF'],['灰色','#808080'],['深红','#C00000'],['红色','#FF0000'],['蓝色','#0070C0'],['绿色','#00B050'],['橙色','#FFC000'],['黄色','#FFFF00']];
-  var box=document.getElementById('bdrChips');
-  var chips=[];
-  for(var i=0;i<colors.length;i++){
-    var b=document.createElement('button'); b.type='button'; b.className='ck';
-    b.style.background=colors[i][1]; b.title=colors[i][1]+' '+colors[i][0];
-    b.setAttribute('data-hex',colors[i][1]);
-    (function(hex){
-      b.onclick=function(){
-        document.getElementById('bdrColor').value=hex;
-        markBdrChip(hex);
-        if(typeof refreshUI==='function') refreshUI();
-      };
-    })(colors[i][1]);
-    chips.push(b); box.appendChild(b);
-  }
-  // 原生取色器改色后，同步高亮匹配的色块（没有匹配则全部取消高亮）
-  var inp=document.getElementById('bdrColor');
-  if(inp) inp.onchange=function(){ markBdrChip(this.value); if(typeof refreshUI==='function') refreshUI(); };
-  markBdrChip(inp?inp.value:null);
+/* ---------- 边框颜色：取值/设值/色块/取色浮层 ---------- */
+/* 与收费版一致：不依赖 WPS 支持不佳的原生 color input，统一走隐藏值域 + hex 输入 + 浮层 */
+var CK_PALETTE = ['#000000','#333333','#666666','#999999','#CCCCCC','#FFFFFF','#7F7F7F','#C00000','#FF0000','#FFC000',
+  '#003366','#1F4E79','#2E75B6','#4F81BD','#5B9BD5','#9DC3E6','#DCE6F1','#00B0F0','#4BACC6','#BDD7EE',
+  '#375623','#548235','#70AD47','#9BBB59','#C5E0B4','#E2EFDA','#002060','#203864','#4472C4','#8EA9DB',
+  '#7030A0','#8064A2','#9E7BBF','#C4A7D6','#E4DFEC','#833C00','#C0504D','#E26B0A','#F79646','#F4B183'];
+function ckNormalize(s){
+  var h=String(s||'').replace(/^\s*/,'').replace(/^#/,'').replace(/\s+$/,'');
+  if(/^[0-9a-fA-F]{3}$/.test(h)) h=h.charAt(0)+h.charAt(0)+h.charAt(1)+h.charAt(1)+h.charAt(2)+h.charAt(2);
+  return /^[0-9a-fA-F]{6}$/.test(h)?('#'+h.toUpperCase()):null;
 }
+/* 统一写入颜色：隐藏值域 + hex 输入 + 取色方块 + 色块高亮 */
+function setBdrColor(hex){
+  var v=ckNormalize(hex); if(!v) return false;
+  var hid=document.getElementById('bdrColor'); if(hid) hid.value=v;
+  var txt=document.getElementById('bdrColorHex'); if(txt) txt.value=v;
+  var swI=document.getElementById('bdrColorSwI'); if(swI) swI.style.background=v;
+  markBdrChip(v);
+  if(typeof refreshUI==='function') refreshUI();
+  return true;
+}
+function getBdrColor(){
+  // 隐藏值域始终是「上次已生效」的颜色，非法输入回退要读它，不能读 hex 输入框的垃圾值
+  var hid=document.getElementById('bdrColor');
+  var v=ckNormalize(hid?hid.value:null); if(v) return v;
+  var txt=document.getElementById('bdrColorHex');
+  return ckNormalize(txt?txt.value:null) || '#000000';
+}
+/* 色块高亮：对齐收费版 ColorKit.chips() —— 用 getElementsByTagName + className，
+   不用 querySelectorAll / style.outline（WPS 内嵌内核对这俩支持很差，会静默失效）。 */
 function markBdrChip(hex){
   var box=document.getElementById('bdrChips'); if(!box) return;
-  var bs=box.querySelectorAll('.ck'), up=String(hex||'').toUpperCase();
+  var n=ckNormalize(hex), up=n?n.toUpperCase():'';
+  var bs=box.getElementsByTagName('button');
   for(var i=0;i<bs.length;i++){
-    var h=(bs[i].getAttribute('data-hex')||'').toUpperCase();
-    bs[i].style.outline=(h && h===up)?('2px solid #1f4e9c'):'none';
-    bs[i].style.outlineOffset=(h && h===up)?'1px':'0';
+    var c=String(bs[i].getAttribute('data-c')||'').toUpperCase();
+    bs[i].className='ck'+(up&&c===up?' sel':'');
   }
+}
+/* 取色浮层：70 色板 + hex 输入 + 系统取色器，确定后回写。
+   ★ 对齐收费版：浮层色块走"容器事件委托 + data-c"，不用逐个 onclick。 */
+var CK_CTX=null;
+function ckOpenPicker(anchor, value, title){
+  var pop=document.getElementById('ckPop');
+  if(!pop){
+    pop=document.createElement('div'); pop.className='ck-pop'; pop.id='ckPop';
+    document.body.appendChild(pop);
+    pop.onclick=function(e){ if(e&&e.stopPropagation) e.stopPropagation(); };
+  }
+  CK_CTX={value:ckNormalize(value)||'#000000'};
+  var h='<div class="ck-t">'+title+'</div><div class="ck-grid" id="ckGrid">';
+  for(var i=0;i<CK_PALETTE.length;i++) h+='<button type="button" data-c="'+CK_PALETTE[i]+'" style="background:'+CK_PALETTE[i]+'" title="'+CK_PALETTE[i]+'"></button>';
+  h+='</div><div class="ck-in"><input type="text" id="ckHex" value="'+CK_CTX.value+'" maxlength="7"><input type="color" id="ckColor" value="'+CK_CTX.value+'"></div>';
+  h+='<div class="ck-ft"><button type="button" id="ckCancel">取消</button><button type="button" class="pri" id="ckOk">确定</button></div>';
+  pop.innerHTML=h;
+  var r=anchor.getBoundingClientRect();
+  pop.style.left=Math.max(6, Math.min(r.left, window.innerWidth-256))+'px';
+  pop.style.top=Math.max(6, Math.min(r.bottom+4, window.innerHeight-260))+'px';
+  pop.className='ck-pop open';
+  function pick(hex){
+    var n=ckNormalize(hex); if(!n) return;
+    CK_CTX.value=n;
+    var grid=document.getElementById('ckGrid');
+    var bts=grid?grid.getElementsByTagName('button'):[];
+    for(var j=0;j<bts.length;j++){
+      var c=String(bts[j].getAttribute('data-c')||'').toUpperCase();
+      bts[j].className=(c===n.toUpperCase()?'on':'');
+    }
+    var hx=document.getElementById('ckHex'); if(hx) hx.value=n;
+    var cl=document.getElementById('ckColor'); if(cl) cl.value=n;
+  }
+  /* 浮层色块：容器一次绑定，点谁读 data-c（WPS 内核逐个子节点绑定不可靠） */
+  var grid=document.getElementById('ckGrid');
+  if(grid) grid.onclick=function(e){
+    e=e||window.event;
+    var t=e.target||e.srcElement;
+    var c=t&&t.getAttribute?t.getAttribute('data-c'):null;
+    if(!c) return;
+    pick(c);
+    if(e.stopPropagation) e.stopPropagation();
+  };
+  var hx=document.getElementById('ckHex'); if(hx) hx.onchange=function(){ pick(this.value); };
+  var cl=document.getElementById('ckColor'); if(cl) cl.onchange=function(){ pick(this.value); };
+  var cc=document.getElementById('ckCancel'); if(cc) cc.onclick=function(){ pop.className='ck-pop'; };
+  var co=document.getElementById('ckOk'); if(co) co.onclick=function(){
+    var hx=document.getElementById('ckHex');
+    var n=ckNormalize(hx?hx.value:null);
+    if(n) setBdrColor(n);
+    pop.className='ck-pop';
+  };
+  pick(CK_CTX.value);
+}
+function initChips(){
+  // 对齐收费版 ColorKit.chips()：innerHTML 一次性生成 + 容器事件委托 + data-c + getElementsByTagName
+  var colors=['#000000','#FFFFFF','#808080','#C00000','#FF0000','#0070C0','#00B050','#FFC000','#FFFF00'];
+  var box=document.getElementById('bdrChips'); if(!box) return;
+  var html='';
+  for(var i=0;i<colors.length;i++)
+    html+='<button type="button" class="ck" data-c="'+colors[i]+'" title="'+colors[i]+'" style="background:'+colors[i]+'"></button>';
+  box.innerHTML=html;
+  box.onclick=function(e){
+    e=e||window.event;
+    var t=e.target||e.srcElement;
+    var c=t&&t.getAttribute?t.getAttribute('data-c'):null;
+    if(!c) return;
+    setBdrColor(c);
+    if(e.stopPropagation) e.stopPropagation();
+  };
+  /* hex 输入：对齐收费版 hexInput —— 聚焦全选 + 回车/失焦生效（WPS 里 onchange 常不触发） */
+  var txt=document.getElementById('bdrColorHex');
+  if(txt){
+    txt.onfocus=function(){ try{this.select();}catch(e){} };
+    var apply=function(){ if(!setBdrColor(txt.value)) txt.value=getBdrColor(); };
+    txt.onblur=apply;
+    txt.onkeydown=function(ev){
+      ev=ev||window.event;
+      if(!ev||ev.keyCode!==13) return;
+      if(ev.preventDefault) ev.preventDefault();
+      apply();
+      try{ txt.blur(); }catch(e){}
+    };
+  }
+  var sw=document.getElementById('bdrColorSw');
+  if(sw) sw.onclick=function(ev){ if(ev&&ev.stopPropagation) ev.stopPropagation(); ckOpenPicker(this,getBdrColor(),'边框颜色'); };
+  setBdrColor(getBdrColor());
 }
 
 initSeg('modeSeg');

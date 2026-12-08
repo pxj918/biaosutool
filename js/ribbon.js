@@ -56,7 +56,8 @@ var Ribbon = {
     btnConvenient: 'ui/convenient.html',
     btnWtz: 'ui/wtz.html',
     btnMarkdown: 'ui/markdown.html',
-    btnCompress: 'ui/compress.html'
+    btnCompress: 'ui/compress.html',
+    btnUpdate: 'ui/update.html'
   },
 
   OnAction: function (control) {
