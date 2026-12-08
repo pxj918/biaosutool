@@ -37,7 +37,13 @@ var Updater = (function () {
   var REPO   = 'pxj918/biaosutool';
   var BRANCH = 'main';
 
-  /* raw.githubusercontent.com 实测超时，走 api.github.com 整包 + 镜像 + codeload 兜底 */
+  /* ★ 首选通道（v8.8）：仓库内的 base64 分片 + contents API 文本通道。
+     实证：面板读「仓库版本号」用的就是 contents + atob，在真实 WPS 里可用；
+     而 zipball 的二进制流 / 302 重定向在该内核下三个地址全部失败。
+     分片由 update/build-payload.js 生成，每片 base64 是 4 的倍数可独立解码。 */
+  var CONTENTS_API = 'https://api.github.com/repos/' + REPO + '/contents/update/payload/';
+
+  /* 兜底通道：zipball 二进制整包（raw.githubusercontent 实测超时，不用） */
   var ZIP_URLS = [
     'https://api.github.com/repos/' + REPO + '/zipball/' + BRANCH,
     'https://ghproxy.net/https://api.github.com/repos/' + REPO + '/zipball/' + BRANCH,
@@ -202,6 +208,81 @@ var Updater = (function () {
     });
   }
 
+  /* ---------------- 首选：contents API 文本通道（已验证可用） ---------------- */
+
+  /**
+   * 用 contents API 读仓库里的一份 ASCII 文本文件（base64 分片 / meta.json）。
+   * 与面板 checkRepoVersion() 完全同一条 XHR 通道，只是路径不同。
+   * cb(text|null, err)：text 为解码后的原始文本（非二进制）。
+   */
+  function fetchTextFile(file, cb) {
+    var xhr, settled = false;
+    function done(v, e) { if (settled) return; settled = true; cb(v, e); }
+    try { xhr = new XMLHttpRequest(); } catch (e) { done(null, 'XHR 不可用'); return; }
+    try { xhr.open('GET', CONTENTS_API + file + '?t=' + (new Date().getTime()), true); }
+    catch (e2) { done(null, errMsg(e2)); return; }
+    xhr.timeout = 60000;
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState !== 4) return;
+      if (xhr.status !== 200 && xhr.status !== 0) { done(null, 'HTTP ' + xhr.status); return; }
+      try {
+        var j = JSON.parse(xhr.responseText);
+        var raw = (j.content || '').replace(/\s/g, '');
+        if (!raw) { done(null, '分片内容为空'); return; }
+        // atob 后是「原始文本」；分片是纯 ASCII，按字节还原即可
+        var txt = atob(raw);
+        done(txt, '');
+      } catch (e3) { done(null, '解析失败: ' + errMsg(e3)); }
+    };
+    xhr.onerror = function () { done(null, '网络错误'); };
+    xhr.ontimeout = function () { done(null, '请求超时'); };
+    try { xhr.send(); } catch (e4) { done(null, errMsg(e4)); }
+  }
+
+  /**
+   * 走 contents 文本通道下载整个更新包。
+   * 步骤：meta.json（版本/片数）→ 逐片 p0..pN.txt → 拼成 zip 二进制字符串。
+   * cb(binString|null, err)
+   */
+  function downloadViaContents(onProgress, cb) {
+    fetchTextFile('latest.json', function (metaTxt, err0) {
+      if (!metaTxt) { cb(null, '读取更新清单失败: ' + err0); return; }
+      var meta = null;
+      try { meta = JSON.parse(metaTxt); } catch (e1) { cb(null, '更新清单格式错误: ' + errMsg(e1)); return; }
+      var ver = meta.version || '';
+      var parts = parseInt(meta.parts, 10);
+      if (!ver || !(parts > 0) || parts > 200) {
+        cb(null, '更新清单无效（版本=' + ver + '，分片=' + parts + '）');
+        return;
+      }
+      onProgress(6, '更新包 v' + ver + ' 共 ' + parts + ' 片，开始下载…');
+
+      var chunks = [];
+      var total = 0;
+      function next(i) {
+        if (i >= parts) {
+          var bin = chunks.join('');
+          if (!isZipHeadBin(bin)) { cb(null, '分片拼接后不是有效 zip（' + bin.length + ' 字节）'); return; }
+          cb(bin, '');
+          return;
+        }
+        fetchTextFile(ver + '/p' + i + '.txt', function (txt, errN) {
+          if (txt === null) { cb(null, '分片 ' + (i + 1) + '/' + parts + ' 失败: ' + errN); return; }
+          // txt 是「zip 二进制的 base64 文本片」（纯 ASCII），需再解一层得到原始字节
+          var binChunk = '';
+          try { binChunk = atob(txt); }
+          catch (e2) { cb(null, '分片 ' + (i + 1) + ' 解码失败: ' + errMsg(e2)); return; }
+          chunks.push(binChunk);
+          total += binChunk.length;
+          var p = 6 + Math.floor((i + 1) * 48 / parts);
+          onProgress(p, '正在下载更新包 ' + (i + 1) + '/' + parts + ' 片… ' + fmtMB(total));
+          next(i + 1);
+        });
+      }
+      next(0);
+    });
+  }
+
   /* ---------------- FileSystem 读写 ---------------- */
 
   function fsWrite(fs, path, bin) {
@@ -283,15 +364,31 @@ var Updater = (function () {
     catch (e0) { JSZipLib = null; }
     if (!JSZipLib) { onDone(false, '解压组件未加载，请使用外部更新脚本'); return; }
 
-    // 下载通道逐个尝试
-    downloadNext(0);
+    // 下载通道：先试已验证的 contents 文本通道，失败再逐个试 zipball 二进制通道
+    var errors = [];
+    tryContents();
+
+    function tryContents() {
+      onProgress(3, '正在通过文本通道下载更新包…');
+      downloadViaContents(function (p, m) { onProgress(p, m); }, function (bin, err) {
+        if (bin) {
+          onProgress(56, '更新包下载完成，正在解压…');
+          applyZip(bin);
+          return;
+        }
+        errors.push('文本通道: ' + err);
+        onProgress(3, '文本通道失败，正在尝试备用通道…');
+        downloadNext(0);
+      });
+    }
 
     function downloadNext(i) {
       if (i >= ZIP_URLS.length) {
-        onDone(false, '三个下载通道均失败，请检查网络或使用外部更新脚本');
+        onDone(false, '全部下载通道均失败 [' + errors.join('; ') + ']，请检查网络或使用外部更新脚本',
+          { errors: errors });
         return;
       }
-      onProgress(3, '正在下载更新包（通道 ' + (i + 1) + '/' + ZIP_URLS.length + '）…');
+      onProgress(3, '正在下载更新包（备用通道 ' + (i + 1) + '/' + ZIP_URLS.length + '）…');
       var anyByte = false;
       downloadOne(ZIP_URLS[i], function (loaded, total) {
         anyByte = true;
@@ -302,7 +399,7 @@ var Updater = (function () {
           onProgress(20, '正在下载更新包… ' + fmtMB(loaded) + ' MB');
         }
       }, function (bin, err) {
-        if (!bin) { downloadNext(i + 1); return; }
+        if (!bin) { errors.push('二进制通道' + (i + 1) + ': ' + err); downloadNext(i + 1); return; }
         if (!anyByte) onProgress(55, '更新包下载完成');
         onProgress(56, '更新包下载完成，正在解压…');
         applyZip(bin);

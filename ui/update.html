@@ -40,6 +40,9 @@
 .up-done{display:none;margin-top:12px;background:#eaf7ee;border:1px solid #bfe3cd;border-radius:6px;padding:12px 13px;font-size:12px;color:#256c45;line-height:1.8}
 .up-done h4{margin:0 0 6px;font-size:13px;color:#1d5c39}
 .up-done .p{font-size:11px;color:#4a7c60;word-break:break-all}
+.up-err{display:none;margin-top:12px;background:#fdf1f1;border:1px solid #f0c9c9;border-radius:6px;padding:12px 13px;font-size:12px;color:#a33d3d;line-height:1.8;word-break:break-all}
+.up-err h4{margin:0 0 6px;font-size:13px;color:#96302f}
+.up-err .p{font-size:11px;color:#a86060;margin-top:6px}
 </style>
 </head>
 <body>
@@ -69,6 +72,12 @@
     <div class="up-done" id="doneBox">
       <h4>✓ 更新完成</h4>
       <div id="doneText"></div>
+    </div>
+
+    <div class="up-err" id="errBox">
+      <h4>更新未成功 · 诊断信息</h4>
+      <div id="errDetail"></div>
+      <div class="p">更新程序路径已复制到剪贴板，可粘贴到资源管理器地址栏手动运行；安装目录未被改动。</div>
     </div>
 
     <div class="up-warn">
@@ -234,6 +243,7 @@ function showDone(detail) {
  */
 function doUpdate() {
   $('doneBox').style.display = 'none';
+  $('errBox').style.display = 'none';
   lastPct = 0;
   $('barFill').style.width = '0%';
   $('bar').style.display = 'block';
@@ -255,9 +265,13 @@ function runBuiltin() {
           setMsg(message, 'ok');
           showDone(detail);
         } else {
+          var d = detail || {};
+          var full = message;
+          if (d.errors && d.errors.length) full += '【' + d.errors.join('；') + '】';
+          $('errDetail').textContent = full;
+          $('errBox').style.display = 'block';
           setMsg(message, 'err');
           copyText(BAT_PATH);
-          setMsg(message + ' 已复制外部更新脚本路径，可粘贴到资源管理器地址栏手动运行。', 'err');
         }
       }
     });
