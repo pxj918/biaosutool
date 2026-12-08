@@ -9,7 +9,15 @@
 <script src="../js/lib/jszip.min.js"></script>
 <script src="../js/Updater.js"></script>
 <style>
-.up-wrap{padding:16px 16px 20px;max-width:560px;margin:0 auto}
+/* ★ shell.css 的 body 是 overflow:hidden，本面板内容较长，必须自带滚动容器，
+   否则更新完成提示、兜底脚本路径等底部内容会被截断看不到。 */
+html,body{overflow:hidden}
+.up-wrap{padding:16px 16px 24px;max-width:560px;margin:0;width:100%;flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+/* 让滚动条在 WPS 内嵌内核里清晰可见（默认隐藏式滚动条容易让人以为没内容） */
+.up-wrap::-webkit-scrollbar{width:10px}
+.up-wrap::-webkit-scrollbar-track{background:#eef1f5;border-radius:5px}
+.up-wrap::-webkit-scrollbar-thumb{background:#b9c5d6;border-radius:5px;border:2px solid #eef1f5}
+.up-wrap::-webkit-scrollbar-thumb:hover{background:#8fa3bf}
 .up-card{border:1px solid #e3e8ef;border-radius:8px;background:#fff;padding:16px 18px;margin-bottom:12px;box-shadow:0 1px 3px rgba(20,40,80,.04)}
 .up-title{font-size:16px;font-weight:700;color:#1F4E9C;margin:0 0 4px}
 .up-sub{font-size:11px;color:#8A94A6;margin-bottom:14px}
