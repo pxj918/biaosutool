@@ -1,7 +1,7 @@
 {
-  "version": "8.8.7",
-  "size": 1823952,
+  "version": "8.8.8",
+  "size": 1845662,
   "parts": 5,
   "chunk": 600000,
-  "files": 101
+  "files": 103
 }

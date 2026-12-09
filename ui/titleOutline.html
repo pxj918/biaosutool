@@ -8,6 +8,8 @@
 <script src="../js/Convenient.js"></script>
 <script src="common.js"></script>
 <script src="shell.js"></script>
+<script src="uiStatus.js"></script>
+<script src="../js/uiTask.js"></script>
 <style>
   /* 标题及大纲处理 —— 界面结构对齐收费版 btjdgcl.html */
   html, body { height: 100%; }
@@ -133,15 +135,23 @@
     if (btn) btn.textContent = (Shell.segVal('lv-dir') === 'down') ? '降级一级' : '升级一级';
   };
 
-  function doOutline() {
-    Convenient.headingOutline({ scope: Shell.segVal('to-scope') });
+  /* 执行后弹结果对话框（进度条 + 绿色对勾 + 倒计时关闭），与收费版一致 */
+  function runHeadingTask(id, action, dir) {
+    var t = UITask.start(id);
+    var scope = Shell.segVal((action === 'conv' ? 'to' : action === 'body' ? 'body' : 'lv') + '-scope');
+    var opts = { scope: scope };
+    if (dir) opts.dir = dir;
+    var done = function (n, total) {
+      if (n > 0) t.done('共调整 ' + n + ' 处标题。');
+      else t.warn('未找到符合条件的标题，请确认范围与段落的标题样式 / 大纲级别。');
+    };
+    if (action === 'conv') Convenient.headingOutline(opts, done);
+    else if (action === 'body') Convenient.toBody(opts, done);
+    else Convenient.headingLevel(opts, done);
   }
-  function doBody() {
-    Convenient.toBody({ scope: Shell.segVal('body-scope') });
-  }
-  function doLevel() {
-    Convenient.headingLevel({ scope: Shell.segVal('lv-scope'), dir: Shell.segVal('lv-dir') });
-  }
+  function doOutline() { runHeadingTask('bjgn.titleOutline.conv', 'conv'); }
+  function doBody() { runHeadingTask('bjgn.titleOutline.body', 'body'); }
+  function doLevel() { runHeadingTask('bjgn.titleOutline.level', 'level', Shell.segVal('lv-dir')); }
 
   document.getElementById('btnBackTop').onclick = back;
 </script>

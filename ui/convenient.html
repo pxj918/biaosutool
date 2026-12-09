@@ -8,6 +8,8 @@
 <script src="../js/utils.js"></script>
 <script src="../js/CleanProcess.js"></script>
 <script src="../js/Convenient.js"></script>
+<script src="../js/FormatProcess.js"></script>
+<script src="../js/StyleProcess.js"></script>
 <script src="../js/BidInfo.js"></script>
 <script src="../js/Declaration.js"></script>
 <script src="common.js"></script>
@@ -31,6 +33,17 @@
 .bi-tip{font-size:11px;color:#98a2b3;margin:6px 0 2px;line-height:1.6}
 /* 入口卡片（点击进入独立操作页） */
 .entry-cv{font-size:17px;color:#98a2b3;line-height:1}
+/* 删除目录：二次确认弹窗（不依赖部分环境不弹窗的 wps.Api.MsgBox） */
+.cfm-mask{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(15,23,42,.42);display:flex;align-items:center;justify-content:center;z-index:9999}
+.cfm-box{width:300px;max-width:86%;background:#fff;border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:18px 18px 14px;font-family:"Microsoft YaHei",sans-serif}
+.cfm-box h3{margin:0 0 10px;font-size:14px;color:#1f2937}
+.cfm-box p{margin:0 0 16px;font-size:12px;line-height:1.7;color:#4b5563}
+.cfm-act{display:flex;justify-content:flex-end;gap:8px}
+.cfm-act button{padding:6px 14px;border:1px solid #d1d5db;border-radius:4px;background:#fff;color:#374151;font-size:12px;cursor:pointer}
+.cfm-act .danger{background:#dc2626;border-color:#dc2626;color:#fff}
+/* 排版工具：两列按钮网格 */
+.fmt-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+.fmt-grid .card-run{margin:0;text-align:center}
 </style>
 </head>
 <body>
@@ -40,7 +53,7 @@
 </header>
 
 <div class="pin-top">
-  <div class="tip">金额大写 · 标题大纲 · 目录处理 · 以色换色 · 横向页 · 插入页码 · 签字盖章 · 其他</div>
+  <div class="tip">金额大写 · 标题大纲 · 目录处理/插入目录/删除目录 · 排版工具 · 删除多余样式 · 以色换色 · 横向页 · 插入页码 · 签字盖章 · 其他</div>
   <div class="warn">⚠ 处理前请先另存备份。</div>
 </div>
 
@@ -153,6 +166,32 @@
     </div>
   </div>
 
+  <!-- 插入目录：先查询当前文档目录样式，再按层级生成目录 -->
+  <div class="card" data-open="0">
+    <div class="card-hd">
+      <span class="card-ic">目</span>
+      <span class="card-tx"><span class="card-nm">插入目录</span><span class="card-sb">按标题级别生成目录，可选一/二/三/四/全部级</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <div class="rw"><span class="lb">层级</span>
+        <div class="seg" id="toc-level">
+          <button type="button" class="seg-btn" data-v="1">一级</button>
+          <button type="button" class="seg-btn" data-v="2">二级</button>
+          <button type="button" class="seg-btn" data-v="3">三级</button>
+          <button type="button" class="seg-btn" data-v="4">四级</button>
+          <button type="button" class="seg-btn active" data-v="all">全部</button>
+        </div>
+      </div>
+      <button type="button" class="card-run" onclick="doInsertToc()">插入目录</button>
+      <button type="button" class="card-run alt" style="margin-top:6px" onclick="doRefreshToc()">刷新目录</button>
+      <button type="button" class="card-run alt" style="margin-top:6px" onclick="doDeleteToc()">删除目录</button>
+      <button type="button" class="card-run alt" style="margin-top:6px" onclick="doQueryTocStyle()">查询当前目录样式</button>
+      <p class="hint" id="toc-style-info">样式：尚未查询。点「查询当前目录样式」查看各级字体与字号。</p>
+      <p class="hint">插入时自动在上方加「目录」标题（三号宋体居中），目录段落设为 1.5 倍行距，目录后自动插入分页符（正文从新页开始）。层级指「显示到该级」（一级=仅一级，四级=一至四级，全部=一至九级）。插入前会读取文档「目录 1-9」样式的字体与字号；未定义时用宋体 12pt。标题/页码变动后点「刷新目录」更新（保持原格式）。点「删除目录」先弹确认框，确认后把目录所在页一并删除（目录标题、目录内容、尾部分页符整块清除，正文自动顶上来）。</p>
+    </div>
+  </div>
+
   <!-- 插入页码：对标标书宏「页码」按钮，自动 PAGE/NUMPAGES 域 -->
   <div class="card" data-open="0">
     <div class="card-hd">
@@ -188,7 +227,8 @@
         <label class="mini" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" id="pn-append"> 保留原有内容</label>
       </div>
       <button type="button" class="card-run" onclick="doPageNumber()">插入页码</button>
-      <p class="hint">页码以自动域插入，增删页后仍连续；链接到前一节的页面会自动继承。默认清空页脚后插入，勾选「保留原有内容」则追加。</p>
+      <button type="button" class="card-run alt" style="margin-top:6px" onclick="doClearPageNumber()">清除页码（清空页眉和页脚）</button>
+      <p class="hint">页码以自动域插入，增删页后仍连续；链接到前一节的页面会自动继承。默认清空页脚后插入，勾选「保留原有内容」则追加。「清除页码」会清空全文所有节的页眉和页脚。</p>
     </div>
   </div>
 
@@ -209,15 +249,50 @@
     </div>
   </div>
 
+  <!-- 排版工具：移植小恐龙公文「排版」下拉库，10 项文字排版功能 -->
   <div class="card" data-open="0">
     <div class="card-hd">
-      <span class="card-ic">其</span>
-      <span class="card-tx"><span class="card-nm">其他便捷功能</span><span class="card-sb">删除页眉页脚 / 英文标点转中文</span></span>
+      <span class="card-ic">排</span>
+      <span class="card-tx"><span class="card-nm">排版工具</span><span class="card-sb">断行重排 / 删除空白空行 / 标点转换等 10 项</span></span>
       <span class="card-cv">▾</span>
     </div>
     <div class="card-bd">
-      <button type="button" class="card-run alt" onclick="UI.once(function(){return Convenient.removeHeaderFooter();},'删除页眉页脚')">批量删除页眉页脚</button>
-      <button type="button" class="card-run alt" onclick="UI.once(function(){return Convenient.punctuation();},'标点转换')">英文标点转中文</button>
+      <div class="rw"><span class="lb">范围</span>
+        <div class="seg" id="fmt-scope">
+          <button type="button" class="seg-btn" data-v="document">全文</button>
+          <button type="button" class="seg-btn active" data-v="selection">选区</button>
+        </div>
+      </div>
+      <div class="fmt-grid">
+        <button type="button" class="card-run alt" onclick="doFormat('fullLine')">断行重排</button>
+        <button type="button" class="card-run alt" onclick="doFormat('r2n')">换行符转回车</button>
+        <button type="button" class="card-run alt" onclick="doFormat('delSpace')">删除所有空白</button>
+        <button type="button" class="card-run alt" onclick="doFormat('delSelectSpace')">删除空格</button>
+        <button type="button" class="card-run alt" onclick="doFormat('delEmptyLine')">删除所有空行</button>
+        <button type="button" class="card-run alt" onclick="doFormat('delGraphic')">删除图片图表</button>
+        <button type="button" class="card-run alt" onclick="doFormat('removeUrl')">删除超链接</button>
+        <button type="button" class="card-run alt" onclick="doFormat('addSpace')">中英文间加空格</button>
+        <button type="button" class="card-run alt" onclick="doFormat('e2c')">标点英转中</button>
+        <button type="button" class="card-run alt" onclick="doFormat('c2e')">标点中转英</button>
+      </div>
+      <p class="hint">全文操作不可撤销，处理前请先另存备份。默认按选区处理，需先在文档中选中文字，否则自动按全文处理并弹窗确认。断行重排=删除非句末标点后的多余换行；删除空白含全角空格；删除图片图表仅清内联图片；标点英转中在 WPS 下不改引号。</p>
+    </div>
+  </div>
+
+  <!-- 删除多余样式：对标标书宏，隐藏版（临时隐藏）+ 删除版（彻底删除） -->
+  <div class="card" data-open="0">
+    <div class="card-hd">
+      <span class="card-ic">样</span>
+      <span class="card-tx"><span class="card-nm">删除多余样式</span><span class="card-sb">隐藏版 / 删除版 · 清理未使用的样式</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <button type="button" class="card-run alt" onclick="doStyleStat()">刷新样式统计</button>
+      <p class="hint" id="style-stat-info">尚未统计。点「刷新样式统计」查看当前文档的样式数量。</p>
+      <button type="button" class="card-run alt" onclick="doHideSpareStyles()">一键隐藏多余样式（隐藏版）</button>
+      <button type="button" class="card-run alt" style="margin-top:6px" onclick="doDeleteSpareStyles()">一键删除多余样式（删除版）</button>
+      <button type="button" class="card-run alt" style="margin-top:6px" onclick="doShowAllStyles()">恢复显示所有样式</button>
+      <p class="hint">隐藏版：把未使用样式从样式面板隐藏，样式仍在文档里，保存后再次打开依然存在。删除版：把未使用的自定义样式从样式表彻底删除，不可撤销，请先另存备份；WPS 内置样式无法删除，会自动改为隐藏（样式总数不因隐藏而减少，属正常现象）。正文 / 标题 / 目录 / 页眉页脚等核心样式始终保留。</p>
     </div>
   </div>
 
@@ -263,6 +338,42 @@
 <div class="pin-bottom">
   <div id="bar" class="bar"><i id="barFill"></i></div>
   <div id="status"></div>
+</div>
+
+<!-- 删除目录二次确认弹窗：默认隐藏，点「删除目录」后显示，确认后才真正删除 -->
+<div id="tocCfmMask" class="cfm-mask" style="display:none" role="dialog" aria-modal="true">
+  <div class="cfm-box">
+    <h3>删除目录</h3>
+    <p id="tocCfmTx">确定要删除本文档中的目录吗？</p>
+    <div class="cfm-act">
+      <button type="button" id="tocCfmCancel">取消</button>
+      <button type="button" class="danger" id="tocCfmYes">删除目录</button>
+    </div>
+  </div>
+</div>
+
+<!-- 删除多余样式：删除版二次确认弹窗（不可撤销操作） -->
+<div id="styleCfmMask" class="cfm-mask" style="display:none" role="dialog" aria-modal="true">
+  <div class="cfm-box">
+    <h3>删除多余样式</h3>
+    <p id="styleCfmTx">确定要彻底删除本文档中未使用的样式吗？此操作不可撤销。</p>
+    <div class="cfm-act">
+      <button type="button" id="styleCfmCancel">取消</button>
+      <button type="button" class="danger" id="styleCfmYes">删除样式</button>
+    </div>
+  </div>
+</div>
+
+<!-- 排版工具：全文操作二次确认弹窗 -->
+<div id="fmtCfmMask" class="cfm-mask" style="display:none" role="dialog" aria-modal="true">
+  <div class="cfm-box">
+    <h3 id="fmtCfmTitle">排版操作</h3>
+    <p id="fmtCfmTx">您未选定范围，将执行全局操作。</p>
+    <div class="cfm-act">
+      <button type="button" id="fmtCfmCancel">取消</button>
+      <button type="button" class="danger" id="fmtCfmYes">确定</button>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -353,6 +464,163 @@ function doLandscape(){
   var o={count:document.getElementById('pg-count').value};
   UI.once(function(){ return Convenient.insertLandscape(o); }, '插入横向页');
 }
+function doInsertToc(){
+  var lv = Shell.segVal('toc-level') || 'all';
+  UI.once(function(){
+    var n = Convenient.insertToc({level: lv});
+    if(n>0) UI.status('目录已插入（显示到 ' + (lv==='all'?'九级':lv+'级') + '），按 F9 可更新页码。','ok');
+    return n;
+  }, '插入目录');
+}
+function doRefreshToc(){
+  UI.once(function(){
+    var n = Convenient.refreshToc();
+    UI.status(n>0 ? ('已刷新 '+n+' 处目录。') : '未发现目录，请先插入目录。', n>0?'ok':'err');
+    return n;
+  }, '刷新目录');
+}
+/* 删除目录：第一步仅弹确认框，不删任何内容；焦点落在「取消」防误按回车 */
+function doDeleteToc(){
+  var n = 0;
+  try { n = Convenient.countToc(); } catch (e) {}
+  if (!n) { UI.status('未发现目录，无需删除。', 'err'); return; }
+  document.getElementById('tocCfmTx').innerHTML =
+    '确定要删除本文档中的 <b>' + n + '</b> 处目录吗？<br>删除后目录内容将被移除，正文标题不受影响。';
+  document.getElementById('tocCfmMask').style.display = 'flex';
+  try { document.getElementById('tocCfmCancel').focus(); } catch (eF) {}
+}
+function closeTocCfm(){ document.getElementById('tocCfmMask').style.display = 'none'; }
+/* 第二步：点「删除目录」后才真正执行删除 */
+function confirmDeleteToc(){
+  closeTocCfm();
+  UI.once(function(){
+    var n = Convenient.removeToc();
+    UI.status(n>0 ? ('已删除 '+n+' 处目录。') : '删除失败或未发现目录。', n>0?'ok':'err');
+    return n;
+  }, '删除目录');
+}
+document.getElementById('tocCfmCancel').onclick = closeTocCfm;
+document.getElementById('tocCfmYes').onclick = confirmDeleteToc;
+document.getElementById('tocCfmMask').onclick = function (e) { if (e.target === this) closeTocCfm(); };
+function doQueryTocStyle(){
+  UI.once(function(){
+    var t = Convenient.tocStyleText();
+    document.getElementById('toc-style-info').textContent = t;
+    UI.status('已查询当前文档目录样式。','ok');
+    return 1;
+  }, '查询目录样式');
+}
+
+/* ---------- 删除多余样式：对标标书宏，隐藏版 + 删除版 ---------- */
+function doStyleStat(){
+  UI.once(function(){
+    var t = StyleProcess.statsText();
+    document.getElementById('style-stat-info').textContent = t;
+    return 1;
+  }, '统计样式');
+}
+function doHideSpareStyles(){
+  UI.once(function(){
+    var r = StyleProcess.hideUnused();
+    if (r.err) { UI.status(r.err, 'err'); return 0; }
+    // 隐藏后重新统计，显示真实数字（内置样式仍在，只是被隐藏）
+    document.getElementById('style-stat-info').textContent = StyleProcess.statsText();
+    var msg = r.hidden > 0
+      ? ('已隐藏 ' + r.hidden + ' 个多余样式（样式仍在文档里，保存后再次打开依然存在）。')
+      : '未发现可隐藏的多余样式。';
+    if (r.fail > 0) msg += '（' + r.fail + ' 个隐藏失败）';
+    UI.status(msg, 'ok');
+    return r.hidden;
+  }, '隐藏多余样式');
+}
+/* 删除版：先弹确认框，确认后才删 */
+function doDeleteSpareStyles(){
+  var s = null;
+  try { s = StyleProcess.stats(); } catch (e) {}
+  if (s && s.err) { UI.status(s.err, 'err'); return; }
+  var n = s ? s.deletable : 0;
+  var builtIn = s ? (s.unused - s.deletable) : 0;
+  if (!n && !builtIn) { UI.status('未发现未使用的样式，无需删除。', 'ok'); return; }
+  document.getElementById('styleCfmTx').innerHTML =
+    '确定要处理本文档中未使用的样式吗？共 <b>' + s.unused + '</b> 个。<br>'
+    + '其中 <b>' + n + '</b> 个会尝试彻底删除，' + builtIn + ' 个为内置样式只能隐藏；'
+    + 'WPS 环境下若样式删不掉，会自动改为隐藏（样式从面板消失）。<br>'
+    + '不可撤销，处理前请先另存备份；正文 / 标题 / 目录等核心样式会保留。';
+  document.getElementById('styleCfmMask').style.display = 'flex';
+  try { document.getElementById('styleCfmCancel').focus(); } catch (e) {}
+}
+function closeStyleCfm(){ document.getElementById('styleCfmMask').style.display = 'none'; }
+function confirmDeleteSpareStyles(){
+  closeStyleCfm();
+  UI.once(function(){
+    var r = StyleProcess.deleteUnused();
+    if (r.err) {
+      document.getElementById('style-stat-info').textContent = '删除失败：' + r.err;
+      UI.status(r.err, 'err'); return 0;
+    }
+    // 结果写进统计文字区（UI.once 之后会覆盖状态栏，这里才看得见）
+    // 以「删除后重新扫描样式表」为准：deleted 是真删掉的数量，删不掉的自动隐藏。
+    var handled = r.deleted + r.hidden;
+    var detail = '处理结果：彻底删除 ' + r.deleted + ' 个，'
+      + '自动隐藏 ' + r.hidden + ' 个，共处理 ' + handled + ' 个'
+      + (r.hideFailed > 0 ? '，仍无法处理 ' + r.hideFailed + ' 个。' : '。');
+    if (r.errors && r.errors.length) detail += ' 删除提示（例）：' + r.errors[0];
+    if (r.hideFailed > 0 && r.diag) detail += ' 隐藏失败样本属性：' + r.diag;
+    detail += ' 当前 ' + StyleProcess.statsText();
+    document.getElementById('style-stat-info').textContent = detail;
+    UI.status(handled > 0
+        ? ('已处理 ' + handled + ' 个多余样式（删除 ' + r.deleted + ' / 隐藏 ' + r.hidden + '）。')
+        : '没有样式被处理，请查看上方统计区原因。',
+      handled > 0 ? 'ok' : 'err');
+    return handled;
+  }, '删除多余样式');
+}
+function doShowAllStyles(){
+  UI.once(function(){
+    var n = StyleProcess.showAll();
+    UI.status(n > 0 ? ('已恢复显示 ' + n + ' 个样式。') : '没有需要恢复显示的样式。', 'ok');
+    return n;
+  }, '恢复样式显示');
+}
+document.getElementById('styleCfmCancel').onclick = closeStyleCfm;
+document.getElementById('styleCfmYes').onclick = confirmDeleteSpareStyles;
+document.getElementById('styleCfmMask').onclick = function (e) { if (e.target === this) closeStyleCfm(); };
+
+/* ---------- 排版工具：移植小恐龙公文「排版」下拉库 ---------- */
+var FMT_NAMES = {
+  fullLine:'断行重排', r2n:'换行符转回车', delSpace:'删除所有空白', delSelectSpace:'删除空格',
+  delEmptyLine:'删除所有空行', delGraphic:'删除图片图表', removeUrl:'删除超链接',
+  addSpace:'中英文间加空格', e2c:'标点英转中', c2e:'标点中转英'
+};
+var fmtPending = null;   // 待确认的排版操作 {key, scope}
+function runFormat(key, scope){
+  UI.once(function(){ return FormatProcess.run(key, scope); }, FMT_NAMES[key] || '排版');
+}
+function doFormat(key){
+  var scope = Shell.segVal('fmt-scope') || 'selection';
+  // 选区模式：若未选文字，按小恐龙逻辑自动转全文并弹确认
+  if (scope === 'selection' && !FormatProcess.hasSelection()) scope = 'document';
+  if (scope === 'document') {
+    fmtPending = {key:key, scope:'document'};
+    document.getElementById('fmtCfmTitle').textContent = FMT_NAMES[key] || '排版操作';
+    document.getElementById('fmtCfmTx').innerHTML =
+      '您未选定范围，「' + (FMT_NAMES[key] || '该操作') + '」将作用于<strong>整篇文档</strong>。<br>全文操作不可撤销，确定继续吗？';
+    document.getElementById('fmtCfmMask').style.display = 'flex';
+    try { document.getElementById('fmtCfmCancel').focus(); } catch (e) {}
+    return;
+  }
+  runFormat(key, 'selection');
+}
+function closeFmtCfm(){ document.getElementById('fmtCfmMask').style.display = 'none'; fmtPending = null; }
+function confirmFmt(){
+  var p = fmtPending;
+  closeFmtCfm();
+  if (p) runFormat(p.key, p.scope);
+}
+document.getElementById('fmtCfmCancel').onclick = closeFmtCfm;
+document.getElementById('fmtCfmYes').onclick = confirmFmt;
+document.getElementById('fmtCfmMask').onclick = function (e) { if (e.target === this) closeFmtCfm(); };
+
 function doPageNumber(){
   var o={
     position: Shell.segVal('pn-pos') || 'footer',
@@ -366,6 +634,14 @@ function doPageNumber(){
     if (n > 0) UI.status('页码已插入 ' + n + ' 节，请检查页脚/页眉效果。', 'ok');
     return n;
   }, '插入页码');
+}
+
+function doClearPageNumber(){
+  UI.once(function(){
+    var n = Convenient.removeHeaderFooter();
+    UI.status('已清空全文页眉和页脚，共 ' + n + ' 处。', 'ok');
+    return n;
+  }, '清除页码');
 }
 
 /* ---------- 中小企业声明函 ---------- */

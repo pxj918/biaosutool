@@ -71,17 +71,22 @@ var Utils = {
     } catch (e) { return false; }
   },
 
-  /** 统一的查找替换 */
-  findReplace: function (range, findText, replText, wildcard) {
+  /**
+   * 统一的查找替换。
+   * scoped=true 时 Wrap=0（wdFindStop，查找到 Range 末尾即停，严格限定选区）；
+   * 默认 false 时 Wrap=1（wdFindContinue，全文循环），保持既有全文行为不变。
+   */
+  findReplace: function (range, findText, replText, wildcard, scoped) {
     try {
+      var wrap = scoped ? 0 : 1;
       var f = range.Find;
       f.ClearFormatting();
       f.Replacement.ClearFormatting();
       f.Forward = true;
-      f.Wrap = 1;
+      f.Wrap = wrap;
       f.MatchWildcards = wildcard ? true : false;
       return f.Execute(findText, false, false, wildcard ? true : false,
-        false, false, true, 1, false, replText, 2) ? 1 : 0;
+        false, false, true, wrap, false, replText, 2) ? 1 : 0;
     } catch (e) { return 0; }
   },
 

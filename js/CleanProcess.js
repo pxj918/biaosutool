@@ -17,11 +17,12 @@ var CleanProcess = {
   blank: function (opts) {
     var keys = opts.keys || [];
     var rng = CleanProcess.getRange(opts.scope);
+    var scoped = (opts.scope === 'sel');   // 选区模式严格限定在选中范围内，禁止越过选区改全文
     var n = 0;
     if (keys.indexOf('1') >= 0) {
-      Utils.findReplace(rng, '  ', ' ', false);
-      Utils.findReplace(rng, ' ', '', false);
-      Utils.findReplace(rng, '\u3000', '', false);
+      Utils.findReplace(rng, '  ', ' ', false, scoped);
+      Utils.findReplace(rng, ' ', '', false, scoped);
+      Utils.findReplace(rng, '\u3000', '', false, scoped);
       n++;
     }
     if (keys.indexOf('2') >= 0) {
@@ -33,8 +34,8 @@ var CleanProcess = {
       UI.batch(arr, function (p) { try { p.Range.Delete(); return 1; } catch (e) { return false; } }, '清除空段');
       n += arr.length;
     }
-    if (keys.indexOf('3') >= 0) { Utils.findReplace(rng, '^ ', '', false); n++; }
-    if (keys.indexOf('4') >= 0) { Utils.findReplace(rng, '^m^p^m', '^m', false); n++; }
+    if (keys.indexOf('3') >= 0) { Utils.findReplace(rng, '^ ', '', false, scoped); n++; }
+    if (keys.indexOf('4') >= 0) { Utils.findReplace(rng, '^m^p^m', '^m', false, scoped); n++; }
     return n;
   },
 
@@ -42,10 +43,11 @@ var CleanProcess = {
   breaks: function (opts) {
     var keys = opts.keys || [];
     var rng = CleanProcess.getRange(opts.scope);
+    var scoped = (opts.scope === 'sel');
     var map = {1:'^m', 2:'^n', 3:'^l', 4:'^b'};
     var n = 0;
     for (var i = 0; i < keys.length; i++) {
-      if (map[keys[i]]) { Utils.findReplace(rng, map[keys[i]], '', false); n++; }
+      if (map[keys[i]]) { Utils.findReplace(rng, map[keys[i]], '', false, scoped); n++; }
     }
     return n;
   },
