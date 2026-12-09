@@ -317,6 +317,11 @@ var Convenient = {
    *   - 用 Range.Collapse(0) 定位到末尾后逐段追加，保证「第 X 页 共 Y 页」顺序正确；
    *   - 全文 ES5，不依赖 Promise / querySelector 等旧内核不稳定 API。
    */
+  /* 小恐龙公文用 wdFieldEmpty(-1) + 完整域代码建页码，不用类型常量 */
+  _fieldCode: function (type) {
+    return (type === 26) ? 'NUMPAGES \\* Arabic' : 'PAGE \\* Arabic';
+  },
+
   _pageField: function (doc, rng, type) {
     var f = null;
     // ① Range.Fields.Add(类型)
@@ -354,11 +359,14 @@ var Convenient = {
   },
 
   /**
-   * 插入页码
+   * 插入页码 —— 按「小恐龙公文排版助手」的页码链路实现。
+   * 关键：直接对 Footer.Range 调 Fields.Add 在 WPS 里会返回对象却不显示，
+   * 必须先切到页脚编辑视图，再用 Selection.TypeText + Selection.Fields.Add
+   * （wdFieldEmpty=-1 + "PAGE \\* Arabic"）插入，最后切回主文档。
    * opts: { position:'footer'|'header', align:0左/1中/2右,
    *         format:'plain'|'cn'|'cnTotal'|'dash'|'slashTotal',
    *         noFirst:bool, clear:bool }
-   * 返回成功设置的节数。
+   * 返回处理的节数。
    */
   insertPageNumber: function (opts) {
     opts = opts || {};
@@ -371,53 +379,92 @@ var Convenient = {
     try { doc = Utils.getDoc(); } catch (e) {}
     if (!doc) { Utils.alert('未打开文档。'); return 0; }
 
-    // 各格式的「文本 / 域」序列
+    // 各格式的「文本 / 域」序列；域统一用 wdFieldEmpty + 完整域代码（小恐龙路线）
     var seq;
     if (format === 'cn') seq = [['text', '第 '], ['field', 33], ['text', ' 页']];
     else if (format === 'cnTotal') seq = [['text', '第 '], ['field', 33], ['text', ' 页 共 '], ['field', 26], ['text', ' 页']];
-    else if (format === 'dash') seq = [['text', '- '], ['field', 33], ['text', ' -']];
+    else if (format === 'dash') seq = [['text', '— '], ['field', 33], ['text', ' —']];
     else if (format === 'slashTotal') seq = [['field', 33], ['text', ' / '], ['field', 26]];
     else seq = [['field', 33]];   // plain
 
+    var app = null;
+    try { app = (doc.Application || (typeof wps !== 'undefined' ? wps.Application : null)); } catch (eA) {}
+    var sel = null;
+    try { sel = (app && app.Selection) || (typeof wps !== 'undefined' ? wps.Selection : null); } catch (eS) {}
+    var view = null;
+    try { view = (app && app.ActiveWindow && app.ActiveWindow.ActivePane && app.ActiveWindow.ActivePane.View); } catch (eV) {}
+
     var done = 0, failed = 0;
+    var secs = doc.Sections;
+    var i, sec, coll, hf, linked;
+
     try {
-      var secs = doc.Sections;
-      for (var i = 1; i <= secs.Count; i++) {
-        var sec = secs.Item(i);
-        var coll = (position === 'header') ? sec.Headers : sec.Footers;
-        var hf = null;
-        try { hf = coll.Item(1); } catch (eH) { failed++; continue; }   // wdHeaderFooterPrimary = 1
-
-        // 链接到前一节的节自动继承，跳过以免重复插入
-        var linked = false;
+      // ---- 1. 逐节准备：清内容、设对齐、首页不同 ----
+      for (i = 1; i <= secs.Count; i++) {
+        sec = secs.Item(i);
+        coll = (position === 'header') ? sec.Headers : sec.Footers;
+        hf = null;
+        try { hf = coll.Item(1); } catch (eH) { failed++; continue; }
+        linked = false;
         try { linked = !!hf.LinkToPrevious; } catch (eL) {}
-        if (i > 1 && linked) continue;
-
-        // 首页不显示：开启「首页不同」并清空首页页脚
+        if (i > 1 && linked) continue;   // 链接到前一节会自动继承
         if (noFirst) {
           try { sec.PageSetup.DifferentFirstPageHeaderFooter = true; } catch (eD) {}
-          try { coll.Item(2).Range.Text = ''; } catch (eF) {}   // wdHeaderFooterFirstPage = 2
+          try { coll.Item(2).Range.Text = ''; } catch (eF) {}
         }
-
-        try {
-          if (clear) { try { hf.Range.Text = ''; } catch (eC) {} }
-          Convenient._setAlign(hf, align);
-          var okAll = true;
-          for (var k = 0; k < seq.length; k++) {
-            if (!Convenient._appendFoot(hf, seq[k][0], seq[k][1], doc)) okAll = false;
-          }
-          // 插入域后段落格式可能被重置，再设一次对齐
-          Convenient._setAlign(hf, align);
-          if (okAll) done++; else failed++;
-        } catch (eB) { failed++; }
+        if (clear) { try { hf.Range.Text = ''; } catch (eC) {} }
+        try { Convenient._setAlign(hf, align); } catch (eAl) {}
       }
+
+      // ---- 2. 切到当前页页脚/页眉视图，用 Selection 插入（小恐龙核心）----
+      var seekOk = false;
+      try {
+        if (view && view.Type === 0) { try { view.Type = 3; } catch (eT) {} }  // 普通视图→页面视图
+        if (view) { view.SeekView = (position === 'header') ? 9 : 10; seekOk = true; } // 9=当前页页眉 10=当前页页脚
+      } catch (eSeek) {}
+
+      if (sel && seekOk) {
+        var okAll = true;
+        try { sel.ParagraphFormat.Alignment = align; } catch (eSA) {}
+        for (var k = 0; k < seq.length; k++) {
+          if (seq[k][0] === 'text') {
+            try { sel.TypeText(seq[k][1]); } catch (eTxt) { okAll = false; }
+          } else {
+            var f = null, code = Convenient._fieldCode(seq[k][1]);
+            // 小恐龙写法：wdFieldEmpty(-1) + 完整域代码 "PAGE \* Arabic"
+            try { f = sel.Fields.Add(sel.Range, -1, code); } catch (eF1) {}
+            if (!f) { try { f = sel.Fields.Add(sel.Range, -1, ' ' + code + ' '); } catch (eF2) {} }
+            if (!f) { try { f = sel.Fields.Add(sel.Range, seq[k][1], '', true); } catch (eF3) {} }
+            if (!f) okAll = false;
+          }
+        }
+        try { sel.ParagraphFormat.Alignment = align; } catch (eSA2) {}
+        if (okAll) done = secs.Count > 0 ? 1 : 0; else failed++;
+      }
+
+      // ---- 3. 兜底：Selection 通道不可用时，用节级 PageNumbers.Add（仅限纯页码）----
+      if (done === 0 && format === 'plain') {
+        for (i = 1; i <= secs.Count; i++) {
+          sec = secs.Item(i);
+          coll = (position === 'header') ? sec.Headers : sec.Footers;
+          try { coll.Item(1).PageNumbers.Add(align, !noFirst); done++; }
+          catch (ePN) {
+            try { coll.Item(1).PageNumbers.Add(align); done++; } catch (ePN2) { failed++; }
+          }
+        }
+      }
+
+      // ---- 4. 恢复主文档视图 ----
+      try { if (view && seekOk) view.SeekView = 0; } catch (eBack) {}
+
     } catch (e) {
+      try { if (view) view.SeekView = 0; } catch (eBack2) {}
       Utils.alert('插入页码失败：' + (e.message || e));
       return 0;
     }
-    if (failed > 0) {
-      Utils.alert('页码已处理 ' + done + ' 节，另有 ' + failed + ' 节插入失败。\n' +
-        '可尝试：关闭 WPS 后重新打开，或改用「纯页码」格式。', '插入页码');
+
+    if (done === 0) {
+      Utils.alert('插入页码失败：当前文档不支持页脚编辑。\n请确认文档可编辑、未处于保护模式。', '插入页码');
     }
     return done;
   },
