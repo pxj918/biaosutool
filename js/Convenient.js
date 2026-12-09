@@ -309,6 +309,119 @@ var Convenient = {
     return n;
   },
 
+  /* ---------------- 插入页码（对标标书宏「页码」按钮）----------------
+   * 在页眉/页脚插入自动页码域（PAGE=33 / NUMPAGES=26），页码随分页自动更新。
+   * WPS JSA 兼容要点：
+   *   - 域通道多兜底：Range.Fields.Add → Document.Fields.Add → 空域+完整域代码；
+   *   - 逐节处理，LinkToPrevious 的节跳过（继承前一节，避免重复插入）；
+   *   - 用 Range.Collapse(0) 定位到末尾后逐段追加，保证「第 X 页 共 Y 页」顺序正确；
+   *   - 全文 ES5，不依赖 Promise / querySelector 等旧内核不稳定 API。
+   */
+  _pageField: function (doc, rng, type) {
+    var f = null;
+    // ① Range.Fields.Add(类型)
+    try { f = rng.Fields.Add(rng, type, '', true); } catch (e1) {}
+    // ② Document.Fields.Add(类型)
+    if (!f) { try { f = doc.Fields.Add(rng, type, '', true); } catch (e2) {} }
+    // ③ 空域 + 完整域代码（本地 JSA 对类型参数支持不一，代码通道最稳）
+    if (!f) {
+      var code = (type === 26) ? ' NUMPAGES ' : ' PAGE ';
+      try { f = rng.Fields.Add(rng, -1, code, true); } catch (e3) {}
+      if (!f) { try { f = doc.Fields.Add(rng, -1, code, true); } catch (e4) {} }
+    }
+    if (f) { try { f.Update(); } catch (e5) {} }
+    return !!f;
+  },
+
+  _appendFoot: function (foot, kind, payload, doc) {
+    var r = null;
+    try { r = foot.Range; } catch (e0) { return false; }
+    try { r.Collapse(0); } catch (e1) {}   // wdCollapseEnd = 0
+    if (kind === 'text') {
+      try { r.InsertAfter(payload); return true; } catch (e2) {}
+      try { r.Text = payload; return true; } catch (e3) {}
+      return false;
+    }
+    return Convenient._pageField(doc, r, payload);
+  },
+
+  _setAlign: function (foot, align) {
+    var r = null;
+    try { r = foot.Range; } catch (e0) { return false; }
+    try { r.ParagraphFormat.Alignment = align; return true; } catch (e1) {}
+    try { r.Paragraphs.Item(1).Alignment = align; return true; } catch (e2) {}
+    return false;
+  },
+
+  /**
+   * 插入页码
+   * opts: { position:'footer'|'header', align:0左/1中/2右,
+   *         format:'plain'|'cn'|'cnTotal'|'dash'|'slashTotal',
+   *         noFirst:bool, clear:bool }
+   * 返回成功设置的节数。
+   */
+  insertPageNumber: function (opts) {
+    opts = opts || {};
+    var position = (opts.position === 'header') ? 'header' : 'footer';
+    var align = (opts.align === 0 || opts.align === 1 || opts.align === 2) ? opts.align : 1;
+    var format = opts.format || 'plain';
+    var clear = (opts.clear !== false);
+    var noFirst = !!opts.noFirst;
+    var doc = null;
+    try { doc = Utils.getDoc(); } catch (e) {}
+    if (!doc) { Utils.alert('未打开文档。'); return 0; }
+
+    // 各格式的「文本 / 域」序列
+    var seq;
+    if (format === 'cn') seq = [['text', '第 '], ['field', 33], ['text', ' 页']];
+    else if (format === 'cnTotal') seq = [['text', '第 '], ['field', 33], ['text', ' 页 共 '], ['field', 26], ['text', ' 页']];
+    else if (format === 'dash') seq = [['text', '- '], ['field', 33], ['text', ' -']];
+    else if (format === 'slashTotal') seq = [['field', 33], ['text', ' / '], ['field', 26]];
+    else seq = [['field', 33]];   // plain
+
+    var done = 0, failed = 0;
+    try {
+      var secs = doc.Sections;
+      for (var i = 1; i <= secs.Count; i++) {
+        var sec = secs.Item(i);
+        var coll = (position === 'header') ? sec.Headers : sec.Footers;
+        var hf = null;
+        try { hf = coll.Item(1); } catch (eH) { failed++; continue; }   // wdHeaderFooterPrimary = 1
+
+        // 链接到前一节的节自动继承，跳过以免重复插入
+        var linked = false;
+        try { linked = !!hf.LinkToPrevious; } catch (eL) {}
+        if (i > 1 && linked) continue;
+
+        // 首页不显示：开启「首页不同」并清空首页页脚
+        if (noFirst) {
+          try { sec.PageSetup.DifferentFirstPageHeaderFooter = true; } catch (eD) {}
+          try { coll.Item(2).Range.Text = ''; } catch (eF) {}   // wdHeaderFooterFirstPage = 2
+        }
+
+        try {
+          if (clear) { try { hf.Range.Text = ''; } catch (eC) {} }
+          Convenient._setAlign(hf, align);
+          var okAll = true;
+          for (var k = 0; k < seq.length; k++) {
+            if (!Convenient._appendFoot(hf, seq[k][0], seq[k][1], doc)) okAll = false;
+          }
+          // 插入域后段落格式可能被重置，再设一次对齐
+          Convenient._setAlign(hf, align);
+          if (okAll) done++; else failed++;
+        } catch (eB) { failed++; }
+      }
+    } catch (e) {
+      Utils.alert('插入页码失败：' + (e.message || e));
+      return 0;
+    }
+    if (failed > 0) {
+      Utils.alert('页码已处理 ' + done + ' 节，另有 ' + failed + ' 节插入失败。\n' +
+        '可尝试：关闭 WPS 后重新打开，或改用「纯页码」格式。', '插入页码');
+    }
+    return done;
+  },
+
   /* ---------------- 以色换色 ---------------- */
   colorReplace: function (opts) {
     var oldC = Utils.hexToWpsColor(opts.oldColor);
