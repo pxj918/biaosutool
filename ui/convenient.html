@@ -40,7 +40,7 @@
 </header>
 
 <div class="pin-top">
-  <div class="tip">金额大写 · 标题大纲 · 目录处理 · 以色换色 · 横向页 · 签字盖章 · 其他</div>
+  <div class="tip">金额大写 · 标题大纲 · 目录处理 · 以色换色 · 横向页 · 插入页码 · 签字盖章 · 其他</div>
   <div class="warn">⚠ 处理前请先另存备份。</div>
 </div>
 
@@ -150,6 +150,45 @@
       </div>
       <button type="button" class="card-run alt" onclick="doLandscape()">插入空白横向页</button>
       <button type="button" class="card-run" style="margin-top:6px" onclick="UI.once(function(){return Convenient.selectionToLandscape();},'转为横向')">把选中内容转为横向</button>
+    </div>
+  </div>
+
+  <!-- 插入页码：对标标书宏「页码」按钮，自动 PAGE/NUMPAGES 域 -->
+  <div class="card" data-open="0">
+    <div class="card-hd">
+      <span class="card-ic">页</span>
+      <span class="card-tx"><span class="card-nm">插入页码</span><span class="card-sb">页脚/页眉插入自动页码，随分页自动更新</span></span>
+      <span class="card-cv">▾</span>
+    </div>
+    <div class="card-bd">
+      <div class="rw"><span class="lb">位置</span>
+        <div class="seg" id="pn-pos">
+          <button type="button" class="seg-btn active" data-v="footer">页脚</button>
+          <button type="button" class="seg-btn" data-v="header">页眉</button>
+        </div>
+      </div>
+      <div class="rw"><span class="lb">对齐</span>
+        <div class="seg" id="pn-align">
+          <button type="button" class="seg-btn" data-v="0">左</button>
+          <button type="button" class="seg-btn active" data-v="1">居中</button>
+          <button type="button" class="seg-btn" data-v="2">右</button>
+        </div>
+      </div>
+      <div class="rw"><span class="lb">格式</span>
+        <select id="pn-format" class="w180">
+          <option value="plain">1</option>
+          <option value="cn">第 1 页</option>
+          <option value="cnTotal">第 1 页 共 9 页</option>
+          <option value="dash">- 1 -</option>
+          <option value="slashTotal">1 / 9</option>
+        </select>
+      </div>
+      <div class="rw"><span class="lb">选项</span>
+        <label class="mini" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" id="pn-nofirst"> 首页不显示</label>
+        <label class="mini" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" id="pn-append"> 保留原有内容</label>
+      </div>
+      <button type="button" class="card-run" onclick="doPageNumber()">插入页码</button>
+      <p class="hint">页码以自动域插入，增删页后仍连续；链接到前一节的页面会自动继承。默认清空页脚后插入，勾选「保留原有内容」则追加。</p>
     </div>
   </div>
 
@@ -313,6 +352,20 @@ function doColor(){
 function doLandscape(){
   var o={count:document.getElementById('pg-count').value};
   UI.once(function(){ return Convenient.insertLandscape(o); }, '插入横向页');
+}
+function doPageNumber(){
+  var o={
+    position: Shell.segVal('pn-pos') || 'footer',
+    align: parseInt(Shell.segVal('pn-align'), 10),
+    format: document.getElementById('pn-format').value,
+    noFirst: !!document.getElementById('pn-nofirst').checked,
+    clear: !document.getElementById('pn-append').checked
+  };
+  UI.once(function(){
+    var n = Convenient.insertPageNumber(o);
+    if (n > 0) UI.status('页码已插入 ' + n + ' 节，请检查页脚/页眉效果。', 'ok');
+    return n;
+  }, '插入页码');
 }
 
 /* ---------- 中小企业声明函 ---------- */
